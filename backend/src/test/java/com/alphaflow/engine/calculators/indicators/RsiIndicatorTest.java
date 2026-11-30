@@ -13,6 +13,7 @@ import com.alphaflow.engine.indicators.dtos.IndicatorComputationPoint;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -107,13 +108,14 @@ class RsiIndicatorTest {
         () -> indicator.compute(walk(5), IndicatorParams.parse("period=0"), PriceSource.CLOSE));
     assertFalse(indicator.hasCompleteState(null));
     assertFalse(indicator.hasCompleteState(Map.of()));
-    assertFalse(indicator.hasCompleteState(Map.of(RsiIndicator.STATE_AVG_GAIN, BigDecimal.ONE)));
+    assertFalse(
+        indicator.hasCompleteState(Map.of(IndicatorStateKey.AVG_GAIN.getValue(), BigDecimal.ONE)));
     assertFalse(
         indicator.hasCompleteState(
             Map.of(
-                RsiIndicator.STATE_AVG_GAIN,
+                IndicatorStateKey.AVG_GAIN.getValue(),
                 BigDecimal.ONE,
-                RsiIndicator.STATE_AVG_LOSS,
+                IndicatorStateKey.AVG_LOSS.getValue(),
                 BigDecimal.ONE)));
 
     List<PriceBar> bars = walk(100);

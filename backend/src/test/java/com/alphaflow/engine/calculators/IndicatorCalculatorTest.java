@@ -40,6 +40,7 @@ import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
 import com.alphaflow.persistence.entities.WeeklyPrice;
 import com.alphaflow.persistence.enums.Country;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
@@ -398,7 +399,7 @@ class IndicatorCalculatorTest {
             .indicatorDefinition(emaDefinition)
             .priceDate(date(2))
             .values(Map.of("value", BigDecimal.TEN))
-            .state(Map.of(EmaIndicator.STATE_EMA, BigDecimal.TEN))
+            .state(Map.of(IndicatorStateKey.EMA.getValue(), BigDecimal.TEN))
             .build();
 
     when(dailyIndicatorRepo.findTickersWithPendingDailyIndicators()).thenReturn(List.of(ticker));

@@ -7,6 +7,7 @@ import com.alphaflow.engine.indicators.utils.EmaAccumulator;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
@@ -21,10 +22,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class MacdIndicator implements Indicator {
-
-  public static final String STATE_FAST_EMA = "fastEma";
-  public static final String STATE_SLOW_EMA = "slowEma";
-  public static final String STATE_SIGNAL_EMA = "signalEma";
 
   @Override
   public IndicatorType type() {
@@ -44,9 +41,9 @@ public class MacdIndicator implements Indicator {
   @Override
   public boolean hasCompleteState(Map<String, BigDecimal> state) {
     return state != null
-        && state.get(STATE_FAST_EMA) != null
-        && state.get(STATE_SLOW_EMA) != null
-        && state.get(STATE_SIGNAL_EMA) != null;
+        && state.get(IndicatorStateKey.FAST_EMA.getValue()) != null
+        && state.get(IndicatorStateKey.SLOW_EMA.getValue()) != null
+        && state.get(IndicatorStateKey.SIGNAL_EMA.getValue()) != null;
   }
 
   @Override
@@ -83,9 +80,13 @@ public class MacdIndicator implements Indicator {
     EmaAccumulator slow;
     EmaAccumulator signal;
     if (hasCompleteState(initialState)) {
-      fast = EmaAccumulator.seeded(fastPeriod, initialState.get(STATE_FAST_EMA));
-      slow = EmaAccumulator.seeded(slowPeriod, initialState.get(STATE_SLOW_EMA));
-      signal = EmaAccumulator.seeded(signalPeriod, initialState.get(STATE_SIGNAL_EMA));
+      fast =
+          EmaAccumulator.seeded(fastPeriod, initialState.get(IndicatorStateKey.FAST_EMA.getValue()));
+      slow =
+          EmaAccumulator.seeded(slowPeriod, initialState.get(IndicatorStateKey.SLOW_EMA.getValue()));
+      signal =
+          EmaAccumulator.seeded(
+              signalPeriod, initialState.get(IndicatorStateKey.SIGNAL_EMA.getValue()));
     } else {
       fast = EmaAccumulator.fresh(fastPeriod);
       slow = EmaAccumulator.fresh(slowPeriod);
@@ -108,8 +109,8 @@ public class MacdIndicator implements Indicator {
       barValues.put(IndicatorOutputKey.MACD.getValue(), IndicatorMath.publish(macd));
 
       Map<String, BigDecimal> barState = new LinkedHashMap<>();
-      barState.put(STATE_FAST_EMA, fast.current());
-      barState.put(STATE_SLOW_EMA, slow.current());
+      barState.put(IndicatorStateKey.FAST_EMA.getValue(), fast.current());
+      barState.put(IndicatorStateKey.SLOW_EMA.getValue(), slow.current());
 
       Optional<BigDecimal> signalEma = signal.next(macd);
 
@@ -119,7 +120,7 @@ public class MacdIndicator implements Indicator {
 
         BigDecimal histogram = IndicatorMath.internal(macd.subtract(signalVal));
         barValues.put(IndicatorOutputKey.HISTOGRAM.getValue(), IndicatorMath.publish(histogram));
-        barState.put(STATE_SIGNAL_EMA, signal.current());
+        barState.put(IndicatorStateKey.SIGNAL_EMA.getValue(), signal.current());
       }
       points.put(bar.date(), IndicatorComputationPoint.stateful(barValues, barState));
     }

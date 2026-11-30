@@ -7,6 +7,7 @@ import com.alphaflow.engine.indicators.utils.EmaAccumulator;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
@@ -21,8 +22,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class EmaIndicator implements Indicator {
-
-  public static final String STATE_EMA = "ema";
 
   @Override
   public IndicatorType type() {
@@ -41,7 +40,7 @@ public class EmaIndicator implements Indicator {
 
   @Override
   public boolean hasCompleteState(Map<String, BigDecimal> state) {
-    return state != null && state.get(STATE_EMA) != null;
+    return state != null && state.get(IndicatorStateKey.EMA.getValue()) != null;
   }
 
   @Override
@@ -67,18 +66,19 @@ public class EmaIndicator implements Indicator {
         "Computing EMA indicator for {} bars, period={}, source={}", bars.size(), period, source);
     EmaAccumulator accumulator =
         hasCompleteState(initialState)
-            ? EmaAccumulator.seeded(period, initialState.get(STATE_EMA))
+            ? EmaAccumulator.seeded(period, initialState.get(IndicatorStateKey.EMA.getValue()))
             : EmaAccumulator.fresh(period);
     Map<LocalDate, IndicatorComputationPoint> points = new LinkedHashMap<>();
 
     for (PriceBar bar : bars) {
       Optional<BigDecimal> ema = accumulator.next(bar.valueFor(source));
-      ema.ifPresent(emaVal ->
-          points.put(
-              bar.date(),
-              IndicatorComputationPoint.stateful(
-                  Map.of(IndicatorOutputKey.VALUE.getValue(), IndicatorMath.publish(emaVal)),
-                  Map.of(STATE_EMA, accumulator.current()))));
+      ema.ifPresent(
+          emaVal ->
+              points.put(
+                  bar.date(),
+                  IndicatorComputationPoint.stateful(
+                      Map.of(IndicatorOutputKey.VALUE.getValue(), IndicatorMath.publish(emaVal)),
+                      Map.of(IndicatorStateKey.EMA.getValue(), accumulator.current()))));
     }
 
     return points;

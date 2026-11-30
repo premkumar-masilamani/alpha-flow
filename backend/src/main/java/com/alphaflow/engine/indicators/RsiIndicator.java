@@ -6,6 +6,7 @@ import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
@@ -20,10 +21,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class RsiIndicator implements Indicator {
-
-  public static final String STATE_AVG_GAIN = "avgGain";
-  public static final String STATE_AVG_LOSS = "avgLoss";
-  public static final String STATE_SOURCE_PRICE = "sourcePrice";
 
   @Override
   public IndicatorType type() {
@@ -43,9 +40,9 @@ public class RsiIndicator implements Indicator {
   @Override
   public boolean hasCompleteState(Map<String, BigDecimal> state) {
     return state != null
-        && state.get(STATE_AVG_GAIN) != null
-        && state.get(STATE_AVG_LOSS) != null
-        && state.get(STATE_SOURCE_PRICE) != null;
+        && state.get(IndicatorStateKey.AVG_GAIN.getValue()) != null
+        && state.get(IndicatorStateKey.AVG_LOSS.getValue()) != null
+        && state.get(IndicatorStateKey.PRICE_CLOSE.getValue()) != null;
   }
 
   @Override
@@ -81,9 +78,9 @@ public class RsiIndicator implements Indicator {
     boolean seeded = false;
 
     if (hasCompleteState(initialState)) {
-      avgGain = initialState.get(STATE_AVG_GAIN);
-      avgLoss = initialState.get(STATE_AVG_LOSS);
-      previousPrice = initialState.get(STATE_SOURCE_PRICE);
+      avgGain = initialState.get(IndicatorStateKey.AVG_GAIN.getValue());
+      avgLoss = initialState.get(IndicatorStateKey.AVG_LOSS.getValue());
+      previousPrice = initialState.get(IndicatorStateKey.PRICE_CLOSE.getValue());
       seeded = true;
     }
 
@@ -114,9 +111,9 @@ public class RsiIndicator implements Indicator {
               IndicatorComputationPoint.stateful(
                   Map.of(IndicatorOutputKey.VALUE.getValue(), rsi(avgGain, avgLoss)),
                   Map.of(
-                      STATE_AVG_GAIN, avgGain,
-                      STATE_AVG_LOSS, avgLoss,
-                      STATE_SOURCE_PRICE, currentPrice)));
+                      IndicatorStateKey.AVG_GAIN.getValue(), avgGain,
+                      IndicatorStateKey.AVG_LOSS.getValue(), avgLoss,
+                      IndicatorStateKey.PRICE_CLOSE.getValue(), currentPrice)));
         }
       } else {
         avgGain = wilder(avgGain, gain, periodBd, periodMinusOne);
@@ -126,9 +123,9 @@ public class RsiIndicator implements Indicator {
             IndicatorComputationPoint.stateful(
                 Map.of(IndicatorOutputKey.VALUE.getValue(), rsi(avgGain, avgLoss)),
                 Map.of(
-                    STATE_AVG_GAIN, avgGain,
-                    STATE_AVG_LOSS, avgLoss,
-                    STATE_SOURCE_PRICE, currentPrice)));
+                    IndicatorStateKey.AVG_GAIN.getValue(), avgGain,
+                    IndicatorStateKey.AVG_LOSS.getValue(), avgLoss,
+                    IndicatorStateKey.PRICE_CLOSE.getValue(), currentPrice)));
       }
       previousPrice = currentPrice;
     }

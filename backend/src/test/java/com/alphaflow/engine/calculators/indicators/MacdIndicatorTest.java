@@ -14,6 +14,7 @@ import com.alphaflow.engine.indicators.MacdIndicator;
 import com.alphaflow.engine.indicators.dtos.IndicatorComputationPoint;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -95,13 +96,14 @@ class MacdIndicatorTest {
     assertEquals(34, indicator.requiredLookback(params));
     assertFalse(indicator.hasCompleteState(null));
     assertFalse(indicator.hasCompleteState(Map.of()));
-    assertFalse(indicator.hasCompleteState(Map.of(MacdIndicator.STATE_FAST_EMA, BigDecimal.ONE)));
+    assertFalse(
+        indicator.hasCompleteState(Map.of(IndicatorStateKey.FAST_EMA.getValue(), BigDecimal.ONE)));
     assertFalse(
         indicator.hasCompleteState(
             Map.of(
-                MacdIndicator.STATE_FAST_EMA,
+                IndicatorStateKey.FAST_EMA.getValue(),
                 BigDecimal.ONE,
-                MacdIndicator.STATE_SLOW_EMA,
+                IndicatorStateKey.SLOW_EMA.getValue(),
                 BigDecimal.ONE)));
 
     List<PriceBar> bars = walk(100);

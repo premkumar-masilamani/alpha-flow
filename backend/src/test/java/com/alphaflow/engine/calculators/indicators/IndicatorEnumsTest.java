@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import org.junit.jupiter.api.Test;
 
 class IndicatorEnumsTest {
@@ -52,5 +53,23 @@ class IndicatorEnumsTest {
     org.junit.jupiter.api.Assertions.assertNull(IndicatorOutputKey.from(""));
     org.junit.jupiter.api.Assertions.assertThrows(
         IllegalArgumentException.class, () -> IndicatorOutputKey.from("unknown"));
+  }
+
+  @Test
+  void testIndicatorStateKeyValuesAndFrom() {
+    assertEquals("ema", IndicatorStateKey.EMA.getValue());
+    assertEquals("fastEma", IndicatorStateKey.FAST_EMA.getValue());
+    assertEquals("slowEma", IndicatorStateKey.SLOW_EMA.getValue());
+    assertEquals("signalEma", IndicatorStateKey.SIGNAL_EMA.getValue());
+    assertEquals("avgGain", IndicatorStateKey.AVG_GAIN.getValue());
+    assertEquals("avgLoss", IndicatorStateKey.AVG_LOSS.getValue());
+    assertEquals("priceClose", IndicatorStateKey.PRICE_CLOSE.getValue());
+
+    assertEquals(IndicatorStateKey.FAST_EMA, IndicatorStateKey.from("fastEma"));
+    assertEquals(IndicatorStateKey.FAST_EMA, IndicatorStateKey.from("FAST_EMA"));
+    org.junit.jupiter.api.Assertions.assertNull(IndicatorStateKey.from(null));
+    org.junit.jupiter.api.Assertions.assertNull(IndicatorStateKey.from(" "));
+    org.junit.jupiter.api.Assertions.assertThrows(
+        IllegalArgumentException.class, () -> IndicatorStateKey.from("unknown"));
   }
 }
