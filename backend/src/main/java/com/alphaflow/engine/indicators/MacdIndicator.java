@@ -5,10 +5,10 @@ import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.EmaAccumulator;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -106,7 +106,7 @@ public class MacdIndicator implements Indicator {
 
       BigDecimal macd = IndicatorMath.internal(fast.current().subtract(slow.current()));
       Map<String, BigDecimal> barValues = new LinkedHashMap<>();
-      barValues.put(IndicatorOutputKey.MACD.getValue(), IndicatorMath.publish(macd));
+      barValues.put(IndicatorValueKey.MACD.getValue(), IndicatorMath.publish(macd));
 
       Map<String, BigDecimal> barState = new LinkedHashMap<>();
       barState.put(IndicatorStateKey.FAST_EMA.getValue(), fast.current());
@@ -116,10 +116,10 @@ public class MacdIndicator implements Indicator {
 
       if (signalEma.isPresent()) {
         BigDecimal signalVal = signalEma.get();
-        barValues.put(IndicatorOutputKey.SIGNAL.getValue(), IndicatorMath.publish(signalVal));
+        barValues.put(IndicatorValueKey.SIGNAL.getValue(), IndicatorMath.publish(signalVal));
 
         BigDecimal histogram = IndicatorMath.internal(macd.subtract(signalVal));
-        barValues.put(IndicatorOutputKey.HISTOGRAM.getValue(), IndicatorMath.publish(histogram));
+        barValues.put(IndicatorValueKey.HISTOGRAM.getValue(), IndicatorMath.publish(histogram));
         barState.put(IndicatorStateKey.SIGNAL_EMA.getValue(), signal.current());
       }
       points.put(bar.date(), IndicatorComputationPoint.stateful(barValues, barState));

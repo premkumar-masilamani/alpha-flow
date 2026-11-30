@@ -4,10 +4,10 @@ import com.alphaflow.engine.indicators.dtos.IndicatorComputationPoint;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -109,7 +109,7 @@ public class RsiIndicator implements Indicator {
           points.put(
               bar.date(),
               IndicatorComputationPoint.stateful(
-                  Map.of(IndicatorOutputKey.VALUE.getValue(), rsi(avgGain, avgLoss)),
+                  Map.of(IndicatorValueKey.VALUE.getValue(), rsi(avgGain, avgLoss)),
                   Map.of(
                       IndicatorStateKey.AVG_GAIN.getValue(), avgGain,
                       IndicatorStateKey.AVG_LOSS.getValue(), avgLoss,
@@ -121,7 +121,7 @@ public class RsiIndicator implements Indicator {
         points.put(
             bar.date(),
             IndicatorComputationPoint.stateful(
-                Map.of(IndicatorOutputKey.VALUE.getValue(), rsi(avgGain, avgLoss)),
+                Map.of(IndicatorValueKey.VALUE.getValue(), rsi(avgGain, avgLoss)),
                 Map.of(
                     IndicatorStateKey.AVG_GAIN.getValue(), avgGain,
                     IndicatorStateKey.AVG_LOSS.getValue(), avgLoss,

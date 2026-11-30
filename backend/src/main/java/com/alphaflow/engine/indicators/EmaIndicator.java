@@ -5,10 +5,10 @@ import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.EmaAccumulator;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -77,7 +77,7 @@ public class EmaIndicator implements Indicator {
               points.put(
                   bar.date(),
                   IndicatorComputationPoint.stateful(
-                      Map.of(IndicatorOutputKey.VALUE.getValue(), IndicatorMath.publish(emaVal)),
+                      Map.of(IndicatorValueKey.VALUE.getValue(), IndicatorMath.publish(emaVal)),
                       Map.of(IndicatorStateKey.EMA.getValue(), accumulator.current()))));
     }
 

@@ -3,9 +3,9 @@ package com.alphaflow.engine.indicators;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -103,7 +103,7 @@ public class StochasticIndicator implements Indicator {
 
       BigDecimal valueK = IndicatorMath.divide(sumRawK, divisorK);
       Map<String, BigDecimal> barValues = new LinkedHashMap<>();
-      barValues.put(IndicatorOutputKey.K.getValue(), IndicatorMath.publish(valueK));
+      barValues.put(IndicatorValueKey.K.getValue(), IndicatorMath.publish(valueK));
 
       // Step 4: Compute Slow %D (Output `d`) using O(1) rolling sum of windowK
       windowK.addLast(valueK);
@@ -113,7 +113,7 @@ public class StochasticIndicator implements Indicator {
       }
       if (windowK.size() == smoothD) {
         BigDecimal valueD = IndicatorMath.divide(sumK, divisorD);
-        barValues.put(IndicatorOutputKey.D.getValue(), IndicatorMath.publish(valueD));
+        barValues.put(IndicatorValueKey.D.getValue(), IndicatorMath.publish(valueD));
       }
       // Step 5: Save published output mapped to bar date
       values.put(bar.date(), barValues);

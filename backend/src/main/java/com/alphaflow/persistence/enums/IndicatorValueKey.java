@@ -3,7 +3,7 @@ package com.alphaflow.persistence.enums;
 import lombok.Getter;
 
 @Getter
-public enum IndicatorOutputKey {
+public enum IndicatorValueKey {
   VALUE("value"),
   MACD("macd"),
   SIGNAL("signal"),
@@ -17,19 +17,19 @@ public enum IndicatorOutputKey {
 
   private final String value;
 
-  IndicatorOutputKey(String value) {
+  IndicatorValueKey(String value) {
     this.value = value;
   }
 
-  public static IndicatorOutputKey from(String text) {
+  public static IndicatorValueKey from(String text) {
     if (text == null || text.trim().isEmpty()) {
       return null;
     }
-    for (IndicatorOutputKey key : values()) {
+    for (IndicatorValueKey key : values()) {
       if (key.name().equalsIgnoreCase(text.trim()) || key.value.equalsIgnoreCase(text.trim())) {
         return key;
       }
     }
-    throw new IllegalArgumentException("Unknown indicator output key: " + text);
+    throw new IllegalArgumentException("Unknown indicator value key: " + text);
   }
 }
