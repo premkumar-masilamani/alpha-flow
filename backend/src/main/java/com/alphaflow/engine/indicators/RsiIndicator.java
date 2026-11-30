@@ -23,7 +23,7 @@ public class RsiIndicator implements Indicator {
 
   public static final String STATE_AVG_GAIN = "avgGain";
   public static final String STATE_AVG_LOSS = "avgLoss";
-  public static final String STATE_PREV_VALUE = "prevValue";
+  public static final String STATE_SOURCE_PRICE = "sourcePrice";
 
   @Override
   public IndicatorType type() {
@@ -45,7 +45,7 @@ public class RsiIndicator implements Indicator {
     return state != null
         && state.get(STATE_AVG_GAIN) != null
         && state.get(STATE_AVG_LOSS) != null
-        && state.get(STATE_PREV_VALUE) != null;
+        && state.get(STATE_SOURCE_PRICE) != null;
   }
 
   @Override
@@ -77,13 +77,13 @@ public class RsiIndicator implements Indicator {
 
     BigDecimal avgGain = null;
     BigDecimal avgLoss = null;
-    BigDecimal prevValue = null;
+    BigDecimal previousPrice = null;
     boolean seeded = false;
 
     if (hasCompleteState(initialState)) {
       avgGain = initialState.get(STATE_AVG_GAIN);
       avgLoss = initialState.get(STATE_AVG_LOSS);
-      prevValue = initialState.get(STATE_PREV_VALUE);
+      previousPrice = initialState.get(STATE_SOURCE_PRICE);
       seeded = true;
     }
 
@@ -92,13 +92,13 @@ public class RsiIndicator implements Indicator {
     Map<LocalDate, IndicatorComputationPoint> points = new LinkedHashMap<>();
 
     for (PriceBar bar : bars) {
-      BigDecimal value = bar.valueFor(source);
-      if (prevValue == null) {
-        prevValue = value;
+      BigDecimal currentPrice = bar.valueFor(source);
+      if (previousPrice == null) {
+        previousPrice = currentPrice;
         continue;
       }
 
-      BigDecimal delta = value.subtract(prevValue);
+      BigDecimal delta = currentPrice.subtract(previousPrice);
       BigDecimal gain = delta.signum() > 0 ? delta : BigDecimal.ZERO;
       BigDecimal loss = delta.signum() < 0 ? delta.negate() : BigDecimal.ZERO;
 
@@ -116,7 +116,7 @@ public class RsiIndicator implements Indicator {
                   Map.of(
                       STATE_AVG_GAIN, avgGain,
                       STATE_AVG_LOSS, avgLoss,
-                      STATE_PREV_VALUE, value)));
+                      STATE_SOURCE_PRICE, currentPrice)));
         }
       } else {
         avgGain = wilder(avgGain, gain, periodBd, periodMinusOne);
@@ -128,9 +128,9 @@ public class RsiIndicator implements Indicator {
                 Map.of(
                     STATE_AVG_GAIN, avgGain,
                     STATE_AVG_LOSS, avgLoss,
-                    STATE_PREV_VALUE, value)));
+                    STATE_SOURCE_PRICE, currentPrice)));
       }
-      prevValue = value;
+      previousPrice = currentPrice;
     }
 
     return points;
