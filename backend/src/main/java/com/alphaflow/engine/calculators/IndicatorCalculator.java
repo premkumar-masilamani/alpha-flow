@@ -3,6 +3,7 @@ package com.alphaflow.engine.calculators;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.indicators.dtos.IndicatorAnchor;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
+import com.alphaflow.engine.indicators.dtos.TickerIndicatorPlan;
 import com.alphaflow.engine.pipeline.PipelineJob;
 import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyPrice;
@@ -106,9 +107,8 @@ public class IndicatorCalculator implements PipelineJob {
       Map<Long, Map<Long, IndicatorAnchor>> anchorsByTicker =
           proxy.loadAnchorsByTickerId(timeframe);
 
-      // 2. Partition tickers into skip, fast tail-window, or full-history fallback
-      List<Ticker> tickersToProcess = new ArrayList<>();
-      List<Long> tailWindowTickerIds = new ArrayList<>();
+      // 2. Build per-ticker execution plans (skip, fast tail-window, or full-history fallback)
+      List<TickerIndicatorPlan> plans = new ArrayList<>();
       for (Ticker ticker : targetTickers) {
         LocalDate maxPriceDate = maxPriceDates.get(ticker.getTickerId());
         Map<Long, IndicatorAnchor> tickerAnchors =
@@ -116,14 +116,18 @@ public class IndicatorCalculator implements PipelineJob {
         if (maxPriceDate != null
             && !planner.isDailyTickerUpToDate(
                 timeframe, maxPriceDate, definitions, tickerAnchors)) {
-          tickersToProcess.add(ticker);
-          if (planner.canUseTailWindow(timeframe, maxPriceDate, definitions, tickerAnchors)) {
-            tailWindowTickerIds.add(ticker.getTickerId());
-          }
+          boolean useTailWindow =
+              planner.canUseTailWindow(timeframe, maxPriceDate, definitions, tickerAnchors);
+          plans.add(new TickerIndicatorPlan(ticker, maxPriceDate, tickerAnchors, useTailWindow));
         }
       }
 
       // 3. Bulk-load short tail bars once for all fast-path tickers
+      List<Long> tailWindowTickerIds =
+          plans.stream()
+              .filter(TickerIndicatorPlan::useTailWindow)
+              .map(plan -> plan.ticker().getTickerId())
+              .toList();
       int tailLimit =
           planner.computeMaxFiniteLookback(definitions)
               + IndicatorIncrementalPlanner.MAX_TAIL_NEW_BARS;
@@ -133,20 +137,15 @@ public class IndicatorCalculator implements PipelineJob {
               : proxy.loadTailBarsByTickerId(timeframe, tailWindowTickerIds, tailLimit);
 
       // 4. Compute and persist each ticker in its own REQUIRES_NEW transaction
-      for (Ticker ticker : tickersToProcess) {
+      for (TickerIndicatorPlan plan : plans) {
         try {
           proxy.computeIndicatorForTicker(
-              ticker,
-              timeframe,
-              definitions,
-              anchorsByTicker.getOrDefault(ticker.getTickerId(), Collections.emptyMap()),
-              maxPriceDates.get(ticker.getTickerId()),
-              tailBarsByTicker.get(ticker.getTickerId()));
+              plan, timeframe, definitions, tailBarsByTicker.get(plan.ticker().getTickerId()));
         } catch (Exception exception) {
           log.error(
               "Failed to compute {} indicators for ticker {}: {}",
               timeframe,
-              ticker.getTickerSymbol(),
+              plan.ticker().getTickerSymbol(),
               exception.getMessage(),
               exception);
         }
@@ -217,19 +216,18 @@ public class IndicatorCalculator implements PipelineJob {
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void computeIndicatorForTicker(
-      Ticker ticker,
+      TickerIndicatorPlan plan,
       Timeframe timeframe,
       List<IndicatorDefinition> definitions,
-      Map<Long, IndicatorAnchor> anchorsByDefId,
-      LocalDate maxPriceDate,
       List<PriceBar> preloadedTailBars) {
+    Ticker ticker = plan.ticker();
     log.info("{}: Computing {} indicators...", ticker.getTickerSymbol(), timeframe);
     List<PriceBar> bars =
         (preloadedTailBars != null) ? preloadedTailBars : loadFullBars(ticker, timeframe);
     if (!bars.isEmpty()) {
       int savedCount =
           computeAndSaveIndicators(
-              ticker, timeframe, definitions, bars, anchorsByDefId, maxPriceDate);
+              ticker, timeframe, definitions, bars, plan.anchorsByDefId(), plan.maxPriceDate());
       log.info(
           "Ticker {}: Saved {} {} indicators.",
           ticker.getTickerSymbol(),

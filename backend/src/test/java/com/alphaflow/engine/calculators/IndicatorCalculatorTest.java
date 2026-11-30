@@ -31,6 +31,7 @@ import com.alphaflow.engine.indicators.dtos.IndicatorAnchor;
 import com.alphaflow.engine.indicators.dtos.IndicatorComputationPoint;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
+import com.alphaflow.engine.indicators.dtos.TickerIndicatorPlan;
 import com.alphaflow.engine.indicators.utils.IndicatorRegistry;
 import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyPrice;
@@ -678,23 +679,38 @@ class IndicatorCalculatorTest {
     doThrow(new RuntimeException("Computation error"))
         .when(calculatorSpy)
         .computeIndicatorForTicker(
-            eq(failingTicker), eq(Timeframe.DAILY), any(), any(), any(), any());
+            eq(new TickerIndicatorPlan(failingTicker, date(11), Collections.emptyMap(), false)),
+            eq(Timeframe.DAILY),
+            any(),
+            any());
     doNothing()
         .when(calculatorSpy)
         .computeIndicatorForTicker(
-            eq(healthyTicker), eq(Timeframe.DAILY), any(), any(), any(), any());
+            eq(new TickerIndicatorPlan(healthyTicker, date(11), Collections.emptyMap(), false)),
+            eq(Timeframe.DAILY),
+            any(),
+            any());
 
     calculatorSpy.execute(Timeframe.DAILY);
 
     verify(calculatorSpy)
         .computeIndicatorForTicker(
-            eq(failingTicker), eq(Timeframe.DAILY), any(), any(), any(), any());
+            eq(new TickerIndicatorPlan(failingTicker, date(11), Collections.emptyMap(), false)),
+            eq(Timeframe.DAILY),
+            any(),
+            any());
     verify(calculatorSpy)
         .computeIndicatorForTicker(
-            eq(healthyTicker), eq(Timeframe.DAILY), any(), any(), any(), any());
+            eq(new TickerIndicatorPlan(healthyTicker, date(11), Collections.emptyMap(), false)),
+            eq(Timeframe.DAILY),
+            any(),
+            any());
     verify(calculatorSpy, never())
         .computeIndicatorForTicker(
-            eq(noPriceTicker), eq(Timeframe.DAILY), any(), any(), any(), any());
+            eq(new TickerIndicatorPlan(noPriceTicker, date(11), Collections.emptyMap(), false)),
+            eq(Timeframe.DAILY),
+            any(),
+            any());
 
     IndicatorCalculator selfMock = mock(IndicatorCalculator.class);
     when(selfMock.loadAnchorsByTickerId(Timeframe.WEEKLY)).thenReturn(Collections.emptyMap());
@@ -706,17 +722,30 @@ class IndicatorCalculatorTest {
 
     verify(selfMock)
         .computeIndicatorForTicker(
-            eq(failingTicker), eq(Timeframe.WEEKLY), any(), any(), any(), any());
+            eq(
+                new TickerIndicatorPlan(
+                    failingTicker, HISTORICAL_MONDAY, Collections.emptyMap(), false)),
+            eq(Timeframe.WEEKLY),
+            any(),
+            any());
     verify(selfMock)
         .computeIndicatorForTicker(
-            eq(healthyTicker), eq(Timeframe.WEEKLY), any(), any(), any(), any());
+            eq(
+                new TickerIndicatorPlan(
+                    healthyTicker, HISTORICAL_MONDAY, Collections.emptyMap(), false)),
+            eq(Timeframe.WEEKLY),
+            any(),
+            any());
   }
 
   @Test
   void testColdStartEmptyBarsAndInsufficientBars() {
     when(dailyRepo.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(List.of());
     calculator.computeIndicatorForTicker(
-        ticker, Timeframe.DAILY, List.of(emaDefinition), Map.of(), date(11), null);
+        new TickerIndicatorPlan(ticker, date(11), Map.of(), false),
+        Timeframe.DAILY,
+        List.of(emaDefinition),
+        null);
     verify(dailyIndicatorRepo, never()).saveAll(any());
 
     IndicatorDefinition longEmaDef =
@@ -728,24 +757,28 @@ class IndicatorCalculatorTest {
             .build();
     when(dailyRepo.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(dailyBars(ticker, 2));
     calculator.computeIndicatorForTicker(
-        ticker, Timeframe.DAILY, List.of(longEmaDef), Map.of(), date(1), null);
+        new TickerIndicatorPlan(ticker, date(1), Map.of(), false),
+        Timeframe.DAILY,
+        List.of(longEmaDef),
+        null);
     verify(dailyIndicatorRepo, never()).saveAll(any());
 
     when(weeklyRepo.findByTickerOrderByPriceDateAsc(ticker))
         .thenReturn(List.of(weeklyBar(ticker, HISTORICAL_MONDAY, 10)));
     calculator.computeIndicatorForTicker(
-        ticker, Timeframe.WEEKLY, List.of(longEmaDef), Map.of(), HISTORICAL_MONDAY, null);
+        new TickerIndicatorPlan(ticker, HISTORICAL_MONDAY, Map.of(), false),
+        Timeframe.WEEKLY,
+        List.of(longEmaDef),
+        null);
     verify(weeklyIndicatorRepo, never()).saveAll(any());
 
     // Cold-start backfill saves all points with state
     when(dailyRepo.findByTickerOrderByPriceDateAsc(ticker))
         .thenReturn(dailyBars(ticker, BAR_COUNT));
     calculator.computeIndicatorForTicker(
-        ticker,
+        new TickerIndicatorPlan(ticker, date(11), Map.of(), false),
         Timeframe.DAILY,
         List.of(emaDefinition, smaVolumeDefinition),
-        Map.of(),
-        date(11),
         null);
     assertEquals(10, capturedValues(IndicatorType.EMA).size());
     assertEquals(11, capturedValues(IndicatorType.SMA).size());
