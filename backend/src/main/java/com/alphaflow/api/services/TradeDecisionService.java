@@ -125,7 +125,10 @@ public class TradeDecisionService {
             evaluation.ruleResults().stream()
                 .map(ruleResult ->
                     new TradeRuleVerdictDto(
-                        ruleResult.ruleName(), ruleResult.action(), ruleResult.condition()))
+                        ruleResult.ruleName(),
+                        ruleResult.action(),
+                        ruleResult.condition(),
+                        ruleResult.values()))
                 .toList())
         .orElse(List.of());
   }

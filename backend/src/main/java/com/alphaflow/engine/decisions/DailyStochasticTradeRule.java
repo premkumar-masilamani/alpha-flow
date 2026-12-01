@@ -6,6 +6,7 @@ import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
+@Order(2)
 public class DailyStochasticTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "DAILY_STOCHASTIC";
@@ -70,20 +72,31 @@ public class DailyStochasticTradeRule implements TradeRule {
 
   private TradeRuleResult evaluateValues(
       BigDecimal currentK, BigDecimal currentD, BigDecimal previousK, BigDecimal previousD) {
+    Map<String, BigDecimal> values =
+        Map.of(
+            "k", currentK,
+            "d", currentD,
+            "prevK", previousK,
+            "prevD", previousD);
+
     if (previousK.compareTo(previousD) <= 0 && currentK.compareTo(currentD) > 0) {
       if (currentK.compareTo(tradeDecisionConfig.getStochasticUpperBand()) < 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_POSITIVE_CROSSOVER);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.BUY, CONDITION_POSITIVE_CROSSOVER, values);
       } else {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_OVERBOUGHT_FILTERED);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, CONDITION_OVERBOUGHT_FILTERED, values);
       }
     } else if (previousK.compareTo(previousD) >= 0 && currentK.compareTo(currentD) < 0) {
       if (currentK.compareTo(tradeDecisionConfig.getStochasticLowerBand()) > 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_NEGATIVE_CROSSOVER);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.SELL, CONDITION_NEGATIVE_CROSSOVER, values);
       } else {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_OVERSOLD_FILTERED);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, CONDITION_OVERSOLD_FILTERED, values);
       }
     } else {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_NO_CROSSOVER);
+      return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_NO_CROSSOVER, values);
     }
   }
 }

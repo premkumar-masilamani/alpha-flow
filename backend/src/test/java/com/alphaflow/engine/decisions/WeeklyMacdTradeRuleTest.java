@@ -29,6 +29,10 @@ class WeeklyMacdTradeRuleTest {
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
     assertEquals(WeeklyMacdTradeRule.CONDITION_POSITIVE_CROSSOVER, result.condition());
+    assertEquals(new BigDecimal("1.5"), result.values().get("macd"));
+    assertEquals(new BigDecimal("1.3"), result.values().get("signal"));
+    assertEquals(new BigDecimal("1.2"), result.values().get("prevMacd"));
+    assertEquals(new BigDecimal("1.2"), result.values().get("prevSignal"));
   }
 
   @Test

@@ -5,6 +5,7 @@ import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
+@Order(1)
 public class WeeklyMacdTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "WEEKLY_MACD";
@@ -78,26 +80,37 @@ public class WeeklyMacdTradeRule implements TradeRule {
       BigDecimal priorMacd,
       BigDecimal currentSignal,
       BigDecimal previousSignal) {
+    Map<String, BigDecimal> values =
+        Map.of(
+            "macd", currentMacd,
+            "signal", currentSignal,
+            "prevMacd", previousMacd,
+            "prevSignal", previousSignal);
+
     if (previousMacd.compareTo(previousSignal) <= 0 && currentMacd.compareTo(currentSignal) > 0) {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_POSITIVE_CROSSOVER);
+      return TradeRuleResult.signal(
+          RULE_NAME, TradeAction.BUY, CONDITION_POSITIVE_CROSSOVER, values);
     } else if (previousMacd.compareTo(previousSignal) >= 0
         && currentMacd.compareTo(currentSignal) < 0) {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_NEGATIVE_CROSSOVER);
+      return TradeRuleResult.signal(
+          RULE_NAME, TradeAction.SELL, CONDITION_NEGATIVE_CROSSOVER, values);
     }
 
     int currentTrend = currentMacd.compareTo(previousMacd);
     if (currentTrend > 0) {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_UPTICK);
+      return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_UPTICK, values);
     } else if (currentTrend < 0) {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_DOWNTICK);
+      return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_DOWNTICK, values);
     } else {
       int priorTrend = previousMacd.compareTo(priorMacd);
       if (priorTrend < 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_FLAT_AFTER_DOWN);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.BUY, CONDITION_FLAT_AFTER_DOWN, values);
       } else if (priorTrend > 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_FLAT_AFTER_UP);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.SELL, CONDITION_FLAT_AFTER_UP, values);
       } else {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_FLAT);
+        return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_FLAT, values);
       }
     }
   }

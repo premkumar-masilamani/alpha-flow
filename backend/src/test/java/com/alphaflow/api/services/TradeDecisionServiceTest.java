@@ -158,7 +158,10 @@ class TradeDecisionServiceTest {
 
     TradeRuleResult ruleResult =
         TradeRuleResult.signal(
-            WeeklyMacdTradeRule.RULE_NAME, TradeAction.BUY, WeeklyMacdTradeRule.CONDITION_UPTICK);
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            WeeklyMacdTradeRule.CONDITION_UPTICK,
+            Map.of("macd", BigDecimal.ONE, "signal", BigDecimal.ZERO));
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
         .thenReturn(
             Optional.of(new TradeDecisionEvaluation(TradeAction.HOLD, List.of(ruleResult))));
@@ -169,6 +172,7 @@ class TradeDecisionServiceTest {
     assertEquals(TradeAction.HOLD, result.get().decision());
     assertEquals(1, result.get().rules().size());
     assertEquals(WeeklyMacdTradeRule.RULE_NAME, result.get().rules().getFirst().ruleName());
+    assertEquals(BigDecimal.ONE, result.get().rules().getFirst().values().get("macd"));
   }
 
   @Test

@@ -288,6 +288,7 @@ export interface TradeRuleVerdict {
     ruleName: string;
     action: TradeAction;
     condition: string;
+    values?: Record<string, number>;
 }
 
 export interface LatestTradeDecision {

@@ -39,6 +39,8 @@ class DailyRsiTradeRuleTest {
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
     assertEquals(DailyRsiTradeRule.CONDITION_UPTICK, result.condition());
+    assertEquals(new BigDecimal("55"), result.values().get("rsi"));
+    assertEquals(new BigDecimal("50"), result.values().get("prevRsi"));
   }
 
   @Test

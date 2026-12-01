@@ -6,6 +6,7 @@ import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
+@Order(3)
 public class DailyRsiTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "DAILY_RSI";
@@ -60,21 +62,25 @@ public class DailyRsiTradeRule implements TradeRule {
   }
 
   private TradeRuleResult evaluateValues(BigDecimal currentRsi, BigDecimal previousRsi) {
+    Map<String, BigDecimal> values = Map.of("rsi", currentRsi, "prevRsi", previousRsi);
+
     int slope = currentRsi.compareTo(previousRsi);
     if (slope > 0) {
       if (currentRsi.compareTo(tradeDecisionConfig.getRsiUpperBand()) < 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_UPTICK);
+        return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_UPTICK, values);
       } else {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_OVERBOUGHT_FILTERED);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, CONDITION_OVERBOUGHT_FILTERED, values);
       }
     } else if (slope < 0) {
       if (currentRsi.compareTo(tradeDecisionConfig.getRsiLowerBand()) > 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_DOWNTICK);
+        return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_DOWNTICK, values);
       } else {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_OVERSOLD_FILTERED);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, CONDITION_OVERSOLD_FILTERED, values);
       }
     } else {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_FLAT);
+      return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_FLAT, values);
     }
   }
 }

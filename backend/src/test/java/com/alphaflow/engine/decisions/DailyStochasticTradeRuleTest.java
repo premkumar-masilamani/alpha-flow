@@ -39,6 +39,10 @@ class DailyStochasticTradeRuleTest {
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
     assertEquals(DailyStochasticTradeRule.CONDITION_POSITIVE_CROSSOVER, result.condition());
+    assertEquals(new BigDecimal("50"), result.values().get("k"));
+    assertEquals(new BigDecimal("46"), result.values().get("d"));
+    assertEquals(new BigDecimal("40"), result.values().get("prevK"));
+    assertEquals(new BigDecimal("45"), result.values().get("prevD"));
   }
 
   @Test
