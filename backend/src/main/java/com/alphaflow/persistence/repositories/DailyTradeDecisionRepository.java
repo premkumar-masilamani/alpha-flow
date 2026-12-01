@@ -1,0 +1,61 @@
+package com.alphaflow.persistence.repositories;
+
+import com.alphaflow.persistence.entities.DailyTradeDecision;
+import com.alphaflow.persistence.entities.Ticker;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface DailyTradeDecisionRepository extends JpaRepository<DailyTradeDecision, Long> {
+
+  @Query(
+      """
+      SELECT CASE WHEN COUNT(tk) > 0 THEN true ELSE false END
+      FROM Ticker tk
+      WHERE tk.isActive = true
+        AND tk.isStale = false
+        AND EXISTS (SELECT 1 FROM DailyIndicator di WHERE di.ticker = tk)
+        AND EXISTS (SELECT 1 FROM WeeklyIndicator wi WHERE wi.ticker = tk)
+        AND (
+          NOT EXISTS (SELECT 1 FROM DailyTradeDecision dtd WHERE dtd.ticker = tk)
+          OR (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) <
+             (SELECT MAX(di.priceDate) FROM DailyIndicator di WHERE di.ticker = tk)
+        )
+      """)
+  boolean hasPendingTradeDecisions();
+
+  @Query(
+      """
+      SELECT tk
+      FROM Ticker tk
+      WHERE tk.isActive = true
+        AND tk.isStale = false
+        AND EXISTS (SELECT 1 FROM DailyIndicator di WHERE di.ticker = tk)
+        AND EXISTS (SELECT 1 FROM WeeklyIndicator wi WHERE wi.ticker = tk)
+        AND (
+          NOT EXISTS (SELECT 1 FROM DailyTradeDecision dtd WHERE dtd.ticker = tk)
+          OR (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) <
+             (SELECT MAX(di.priceDate) FROM DailyIndicator di WHERE di.ticker = tk)
+        )
+      """)
+  List<Ticker> findTickersWithPendingTradeDecisions();
+
+  @Query("SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = :ticker")
+  Optional<LocalDate> findLatestPriceDateByTicker(@Param("ticker") Ticker ticker);
+
+  Page<DailyTradeDecision> findByTickerOrderByPriceDateDesc(Ticker ticker, Pageable pageable);
+
+  Optional<DailyTradeDecision> findTopByTickerOrderByPriceDateDesc(Ticker ticker);
+
+  @Modifying
+  @Query("DELETE FROM DailyTradeDecision dtd WHERE dtd.ticker = :ticker")
+  void deleteByTicker(@Param("ticker") Ticker ticker);
+}

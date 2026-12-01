@@ -32,6 +32,8 @@ import {
   getSupportResistances,
   getChartPatterns,
   type ChartPatternData,
+  getLatestTradeDecision,
+  type LatestTradeDecision,
 } from "./services/api";
 import {
   Loader2,
@@ -135,6 +137,9 @@ function App() {
   const [overviewPatterns, setOverviewPatterns] = useState<CandlestickPatternData[]>([]);
   const [overviewChartPatterns, setOverviewChartPatterns] = useState<ChartPatternData[]>([]);
   const [recentDailyCandles, setRecentDailyCandles] = useState<DailyCandleData[]>([]);
+  const [latestTradeDecision, setLatestTradeDecision] = useState<LatestTradeDecision | null>(null);
+  const [tradeDecisionLoading, setTradeDecisionLoading] = useState(false);
+  const [tradeDecisionError, setTradeDecisionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Timeframe and Indicators
@@ -183,6 +188,8 @@ function App() {
       setOverviewPatterns([]);
       setOverviewChartPatterns([]);
       setRecentDailyCandles([]);
+      setLatestTradeDecision(null);
+      setTradeDecisionError(null);
       setAnalysisError("stale");
     }
   };
@@ -388,6 +395,41 @@ function App() {
       }
     };
     fetchData();
+    return () => {
+      active = false;
+    };
+  }, [selectedTicker]);
+
+  // Fetch latest trade decision independently so failures never block charts or overview
+  useEffect(() => {
+    let active = true;
+    const fetchTradeDecision = async () => {
+      if (!selectedTicker) {
+        setLatestTradeDecision(null);
+        setTradeDecisionError(null);
+        setTradeDecisionLoading(false);
+        return;
+      }
+      setTradeDecisionLoading(true);
+      setTradeDecisionError(null);
+      try {
+        const decision = await getLatestTradeDecision(selectedTicker);
+        if (active) {
+          setLatestTradeDecision(decision);
+        }
+      } catch (error) {
+        console.error("Failed to fetch latest trade decision:", error);
+        if (active) {
+          setLatestTradeDecision(null);
+          setTradeDecisionError("unavailable");
+        }
+      } finally {
+        if (active) {
+          setTradeDecisionLoading(false);
+        }
+      }
+    };
+    fetchTradeDecision();
     return () => {
       active = false;
     };
@@ -1183,6 +1225,9 @@ function App() {
           close={candle.close}
           volume={candle.vol}
           date={formatSectionDate(candle.date)}
+          tradeDecision={latestTradeDecision}
+          tradeDecisionLoading={tradeDecisionLoading}
+          tradeDecisionError={tradeDecisionError}
         />
 
         {/* Support and Resistance Section */}
@@ -1362,6 +1407,9 @@ function App() {
                     ? formatSectionDate(latestChartCandle.date)
                     : null
                 }
+                tradeDecision={latestTradeDecision}
+                tradeDecisionLoading={tradeDecisionLoading}
+                tradeDecisionError={tradeDecisionError}
               />
             )}
             {selectedTicker && chartCandleData.length > 0 && (

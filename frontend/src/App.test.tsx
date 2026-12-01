@@ -17,6 +17,7 @@ vi.mock('./services/api', async (importOriginal) => {
         getSupportResistances: vi.fn(),
         getCandleData: vi.fn(),
         getCachedMarketHolidays: vi.fn(),
+        getLatestTradeDecision: vi.fn(),
     };
 });
 
@@ -46,6 +47,7 @@ describe('App Component', () => {
         ]);
         vi.mocked(api.getIndicatorConfigs).mockResolvedValue([]);
         vi.mocked(api.getIndicatorSeries).mockResolvedValue([]);
+        vi.mocked(api.getLatestTradeDecision).mockResolvedValue(null);
         vi.mocked(api.getTechnicalAnalysis).mockResolvedValue({
             symbol: 'NIFTY50',
             candle: null,

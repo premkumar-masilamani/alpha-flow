@@ -76,4 +76,74 @@ describe('PriceSummaryBanner Component', () => {
         expect(screen.queryByText('Vol:')).not.toBeInTheDocument();
         expect(screen.getByText('MON, OCT 19, 2026')).toBeInTheDocument();
     });
+
+    it('renders BUY trade decision badge with per-rule breakdown', () => {
+        render(
+            <PriceSummaryBanner
+                ltp={250.0}
+                open={248.0}
+                high={252.0}
+                low={247.0}
+                close={250.0}
+                tradeDecision={{
+                    date: '2026-11-28',
+                    decision: 'BUY',
+                    rules: [
+                        { ruleName: 'WEEKLY_MACD', action: 'BUY', condition: 'POSITIVE_CROSSOVER' },
+                        { ruleName: 'DAILY_STOCHASTIC', action: 'BUY', condition: 'POSITIVE_CROSSOVER' },
+                        { ruleName: 'DAILY_RSI', action: 'BUY', condition: 'UPTICK' },
+                    ],
+                }}
+            />
+        );
+
+        expect(screen.getByTestId('trade-decision-badge')).toHaveTextContent('BUY');
+        expect(screen.getByText('2026-11-28')).toBeInTheDocument();
+        expect(screen.getByText('Weekly MACD:')).toBeInTheDocument();
+        expect(screen.getByText('Daily Stochastic:')).toBeInTheDocument();
+        expect(screen.getByText('Daily RSI:')).toBeInTheDocument();
+        expect(screen.getAllByText('(Positive Crossover)')).toHaveLength(2);
+        expect(screen.getByText('(Uptick)')).toBeInTheDocument();
+    });
+
+    it('renders loading, empty, and error states for trade decision', () => {
+        const { rerender } = render(
+            <PriceSummaryBanner
+                ltp={100}
+                open={99}
+                high={101}
+                low={98}
+                close={100}
+                tradeDecision={null}
+                tradeDecisionLoading={true}
+            />
+        );
+        expect(screen.getByText('Loading decision...')).toBeInTheDocument();
+
+        rerender(
+            <PriceSummaryBanner
+                ltp={100}
+                open={99}
+                high={101}
+                low={98}
+                close={100}
+                tradeDecision={null}
+                tradeDecisionLoading={false}
+            />
+        );
+        expect(screen.getByText('No Signal')).toBeInTheDocument();
+
+        rerender(
+            <PriceSummaryBanner
+                ltp={100}
+                open={99}
+                high={101}
+                low={98}
+                close={100}
+                tradeDecision={null}
+                tradeDecisionError="unavailable"
+            />
+        );
+        expect(screen.getByText('Decision unavailable')).toBeInTheDocument();
+    });
 });

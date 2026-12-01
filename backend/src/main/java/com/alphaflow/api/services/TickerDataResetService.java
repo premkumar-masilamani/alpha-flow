@@ -7,6 +7,7 @@ import com.alphaflow.persistence.repositories.DailyChartPatternRepository;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailySupportResistanceRepository;
+import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.WeeklyChartPatternRepository;
@@ -32,6 +33,7 @@ public class TickerDataResetService {
   private final WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository;
   private final DailyChartPatternRepository dailyChartPatternRepository;
   private final WeeklyChartPatternRepository weeklyChartPatternRepository;
+  private final DailyTradeDecisionRepository dailyTradeDecisionRepository;
 
   public TickerDataResetService(
       TickerRepository tickerRepository,
@@ -44,7 +46,8 @@ public class TickerDataResetService {
       DailyCandlestickPatternRepository dailyCandlestickPatternRepository,
       WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository,
       DailyChartPatternRepository dailyChartPatternRepository,
-      WeeklyChartPatternRepository weeklyChartPatternRepository) {
+      WeeklyChartPatternRepository weeklyChartPatternRepository,
+      DailyTradeDecisionRepository dailyTradeDecisionRepository) {
     this.tickerRepository = tickerRepository;
     this.dailyPriceRepository = dailyPriceRepository;
     this.weeklyPriceRepository = weeklyPriceRepository;
@@ -56,6 +59,7 @@ public class TickerDataResetService {
     this.weeklyCandlestickPatternRepository = weeklyCandlestickPatternRepository;
     this.dailyChartPatternRepository = dailyChartPatternRepository;
     this.weeklyChartPatternRepository = weeklyChartPatternRepository;
+    this.dailyTradeDecisionRepository = dailyTradeDecisionRepository;
   }
 
   @Transactional
@@ -71,6 +75,7 @@ public class TickerDataResetService {
     if (ticker.isStale()) {
       log.info(
           "Clearing all price and analytics data for stale ticker {}", ticker.getTickerSymbol());
+      dailyTradeDecisionRepository.deleteByTicker(ticker);
       dailyChartPatternRepository.deleteByTicker(ticker);
       weeklyChartPatternRepository.deleteByTicker(ticker);
       dailyCandlestickPatternRepository.deleteByTicker(ticker);

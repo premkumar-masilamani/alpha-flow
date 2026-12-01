@@ -15,6 +15,7 @@ import com.alphaflow.persistence.repositories.DailyChartPatternRepository;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailySupportResistanceRepository;
+import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.WeeklyChartPatternRepository;
@@ -38,6 +39,7 @@ class TickerDataResetServiceTest {
   private WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository;
   private DailyChartPatternRepository dailyChartPatternRepository;
   private WeeklyChartPatternRepository weeklyChartPatternRepository;
+  private DailyTradeDecisionRepository dailyTradeDecisionRepository;
   private TickerDataResetService service;
 
   @BeforeEach
@@ -53,6 +55,7 @@ class TickerDataResetServiceTest {
     weeklyCandlestickPatternRepository = mock(WeeklyCandlestickPatternRepository.class);
     dailyChartPatternRepository = mock(DailyChartPatternRepository.class);
     weeklyChartPatternRepository = mock(WeeklyChartPatternRepository.class);
+    dailyTradeDecisionRepository = mock(DailyTradeDecisionRepository.class);
 
     service =
         new TickerDataResetService(
@@ -66,7 +69,8 @@ class TickerDataResetServiceTest {
             dailyCandlestickPatternRepository,
             weeklyCandlestickPatternRepository,
             dailyChartPatternRepository,
-            weeklyChartPatternRepository);
+            weeklyChartPatternRepository,
+            dailyTradeDecisionRepository);
   }
 
   @Test
@@ -85,6 +89,7 @@ class TickerDataResetServiceTest {
 
     assertFalse(ticker.isStale());
 
+    verify(dailyTradeDecisionRepository).deleteByTicker(ticker);
     verify(dailyChartPatternRepository).deleteByTicker(ticker);
     verify(weeklyChartPatternRepository).deleteByTicker(ticker);
     verify(dailyCandlestickPatternRepository).deleteByTicker(ticker);
