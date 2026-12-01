@@ -322,7 +322,7 @@ export const getLatestTradeDecision = async (
 
     const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
     const response = await axios.get<LatestTradeDecision[]>(url, {
-        params: { page: 0, size: 1, includeRules: true },
+        params: { page: 0, size: 1 },
     });
     const data = Array.isArray(response.data) && response.data.length > 0
         ? response.data[0]
@@ -341,12 +341,11 @@ export const getLatestTradeDecision = async (
 export const getTradeDecisions = async (
     symbol: string,
     page: number = 0,
-    size: number = CHART_WINDOW,
-    includeRules: boolean = false
+    size: number = CHART_WINDOW
 ): Promise<TradeDecisionPoint[]> => {
     const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
     const response = await axios.get<TradeDecisionPoint[]>(url, {
-        params: { page, size, includeRules },
+        params: { page, size },
     });
     return response.data;
 };

@@ -19,6 +19,8 @@ import com.alphaflow.engine.decisions.TradeDecisionContextBuilder;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
 import com.alphaflow.engine.decisions.TradeDecisionIndicatorIds;
+import com.alphaflow.engine.decisions.TradeRuleResult;
+import com.alphaflow.engine.decisions.WeeklyMacdTradeRule;
 import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
@@ -163,7 +165,13 @@ class TradeDecisionCalculatorTest {
         .thenAnswer(invocation -> {
           TradeDecisionContext ctx = invocation.getArgument(0);
           if (ctx.evaluationDate().equals(day2)) {
-            return Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of()));
+            TradeRuleResult macdResult =
+                TradeRuleResult.signal(
+                    WeeklyMacdTradeRule.RULE_NAME,
+                    TradeAction.BUY,
+                    WeeklyMacdTradeRule.CONDITION_UPTICK,
+                    Map.of("macd", BigDecimal.ONE, "signal", BigDecimal.ZERO));
+            return Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of(macdResult)));
           }
           return Optional.empty();
         });
@@ -175,6 +183,10 @@ class TradeDecisionCalculatorTest {
     assertEquals(1, captor.getValue().size());
     assertEquals(day2, captor.getValue().getFirst().getPriceDate());
     assertEquals(TradeAction.BUY, captor.getValue().getFirst().getDecision());
+    assertEquals(1, captor.getValue().getFirst().getRuleDetails().size());
+    assertEquals(
+        WeeklyMacdTradeRule.RULE_NAME,
+        captor.getValue().getFirst().getRuleDetails().getFirst().ruleName());
   }
 
   @Test

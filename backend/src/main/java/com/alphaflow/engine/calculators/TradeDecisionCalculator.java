@@ -11,6 +11,7 @@ import com.alphaflow.engine.pipeline.PipelineJob;
 import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.entities.TradeRuleDetail;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
@@ -150,11 +151,22 @@ public class TradeDecisionCalculator implements PipelineJob {
               evaluationDate, weeklyMacdByDate, dailyStochasticByDate, dailyRsiByDate);
       Optional<TradeDecisionEvaluation> evaluation = tradeDecisionEvaluator.evaluate(context);
       if (evaluation.isPresent()) {
+        List<TradeRuleDetail> ruleDetails =
+            evaluation.get().ruleResults().stream()
+                .map(
+                    ruleResult ->
+                        new TradeRuleDetail(
+                            ruleResult.ruleName(),
+                            ruleResult.action(),
+                            ruleResult.condition(),
+                            ruleResult.values()))
+                .toList();
         decisionsToSave.add(
             DailyTradeDecision.builder()
                 .ticker(ticker)
                 .priceDate(evaluationDate)
                 .decision(evaluation.get().decision())
+                .ruleDetails(ruleDetails)
                 .build());
       } else {
         log.debug(

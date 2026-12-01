@@ -33,16 +33,14 @@ public class TradeDecisionController {
   public List<TradeDecisionDto> getTradeDecisions(
       @PathVariable String symbol,
       @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "250") int size,
-      @RequestParam(defaultValue = "false") boolean includeRules) {
+      @RequestParam(defaultValue = "250") int size) {
     int finalSize = Math.clamp(size, MIN_PAGE_SIZE, MAX_PAGE_SIZE);
     Ticker ticker = tickerService.getTicker(symbol);
     log.info(
-        "Request to get daily trade decisions for {} (page={}, size={}, includeRules={})",
+        "Request to get daily trade decisions for {} (page={}, size={})",
         ticker.getTickerSymbol(),
         page,
-        finalSize,
-        includeRules);
-    return tradeDecisionService.getTradeDecisions(ticker, page, finalSize, includeRules);
+        finalSize);
+    return tradeDecisionService.getTradeDecisions(ticker, page, finalSize);
   }
 }

@@ -14,6 +14,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDate;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
@@ -21,6 +22,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(
@@ -56,4 +59,8 @@ public class DailyTradeDecision {
   @Enumerated(EnumType.STRING)
   @Column(name = "decision", length = 16, nullable = false)
   private TradeAction decision;
+
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "rule_details", nullable = false)
+  private List<TradeRuleDetail> ruleDetails;
 }

@@ -283,7 +283,7 @@ describe('API Service Layer Tests', () => {
             expect(first).toEqual(payload);
             expect(mockedAxios.get).toHaveBeenCalledWith(
                 expect.stringContaining('/tickers/TD_CACHE/trade-decisions'),
-                { params: { page: 0, size: 1, includeRules: true } }
+                { params: { page: 0, size: 1 } }
             );
             const second = await getLatestTradeDecision('TD_CACHE');
             expect(second).toEqual(payload);
@@ -306,7 +306,7 @@ describe('API Service Layer Tests', () => {
             expect(result).toEqual(history);
             expect(mockedAxios.get).toHaveBeenCalledWith(
                 expect.stringContaining('/tickers/AAPL/trade-decisions'),
-                { params: { page: 0, size: 50, includeRules: false } }
+                { params: { page: 0, size: 50 } }
             );
         });
     });
