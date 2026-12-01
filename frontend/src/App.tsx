@@ -5,6 +5,7 @@ import Sidebar from "./components/Sidebar";
 import Chart from "./components/Chart";
 import IndicatorControls from "./components/IndicatorControls";
 import PriceSummaryBanner from "./components/PriceSummaryBanner";
+import TradeDecisionCard from "./components/TradeDecisionCard";
 import CandlestickPatternModal from "./components/CandlestickPatternModal";
 import ChartPatternModal from "./components/ChartPatternModal";
 import StaleTickersModal from "./components/StaleTickersModal";
@@ -1225,9 +1226,13 @@ function App() {
           close={candle.close}
           volume={candle.vol}
           date={formatSectionDate(candle.date)}
-          tradeDecision={latestTradeDecision}
-          tradeDecisionLoading={tradeDecisionLoading}
-          tradeDecisionError={tradeDecisionError}
+        />
+
+        {/* Trade Decision Card */}
+        <TradeDecisionCard
+          decision={latestTradeDecision}
+          loading={tradeDecisionLoading}
+          error={tradeDecisionError}
         />
 
         {/* Support and Resistance Section */}
@@ -1407,9 +1412,6 @@ function App() {
                     ? formatSectionDate(latestChartCandle.date)
                     : null
                 }
-                tradeDecision={latestTradeDecision}
-                tradeDecisionLoading={tradeDecisionLoading}
-                tradeDecisionError={tradeDecisionError}
               />
             )}
             {selectedTicker && chartCandleData.length > 0 && (
