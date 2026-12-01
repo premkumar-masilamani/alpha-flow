@@ -41,9 +41,14 @@ make lint
 backend/           # Spring Boot 4.1 / Java 27 / Gradle
 frontend/          # React 19 / Vite / TypeScript / Tailwind
 database/          # Postgres 16 / Docker / migrate
+docs/pipeline/     # Code-derived pipeline architecture docs & Mermaid flowcharts
 .agents/           # Agent rules and context
 architecture/      # Visualizer scripts and D2 diagrams
 ```
+
+## Pipeline Documentation (`docs/pipeline/`)
+- Keep the corresponding `docs/pipeline/*.md` guide synchronized whenever pipeline step ordering, ingestion/aggregation logic, S&R algorithms, indicators, or pattern detection rules change in `backend/`.
+- Inside GitHub Flavored Markdown tables, write KaTeX absolute value delimiters as `\lvert ... \rvert` rather than raw `|...|` so table cell boundaries are never split, and quote Mermaid node labels containing parentheses, brackets, or operators.
 
 ## Git Workflow
 - **Branch naming**: `feature/[short-desc]` or `fix/[short-desc]`.
