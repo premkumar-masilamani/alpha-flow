@@ -5,28 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
-import com.alphaflow.engine.configs.TradeDecisionConfig;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class DailyRsiTradeRuleTest {
 
   private static final LocalDate EVAL_DATE = LocalDate.of(2026, 11, 27);
-  private DailyRsiTradeRule rule;
+  private static final BigDecimal STOCH_UPPER = new BigDecimal("80");
+  private static final BigDecimal STOCH_LOWER = new BigDecimal("20");
+  private static final BigDecimal RSI_UPPER = new BigDecimal("70");
+  private static final BigDecimal RSI_LOWER = new BigDecimal("30");
 
-  @BeforeEach
-  void setUp() {
-    TradeDecisionConfig config = new TradeDecisionConfig();
-    config.setStochasticUpperBand(new BigDecimal("80"));
-    config.setStochasticLowerBand(new BigDecimal("20"));
-    config.setRsiUpperBand(new BigDecimal("70"));
-    config.setRsiLowerBand(new BigDecimal("30"));
-    rule = new DailyRsiTradeRule(config);
-  }
+  private final DailyRsiTradeRule rule = new DailyRsiTradeRule();
 
   @Test
   void testRuleName() {
@@ -78,7 +71,15 @@ class DailyRsiTradeRuleTest {
   @Test
   void testInsufficientBarsOrMissingKeysReturnInsufficient() {
     TradeDecisionContext tooFew =
-        new TradeDecisionContext(EVAL_DATE, List.of(), List.of(), List.of(bar("50")));
+        new TradeDecisionContext(
+            EVAL_DATE,
+            List.of(),
+            List.of(),
+            List.of(bar("50")),
+            STOCH_UPPER,
+            STOCH_LOWER,
+            RSI_UPPER,
+            RSI_LOWER);
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
     assertFalse(rule.evaluate(contextWith(Map.of(), bar("50"))).sufficientData());
@@ -87,7 +88,15 @@ class DailyRsiTradeRuleTest {
 
   private TradeDecisionContext contextWith(
       Map<String, BigDecimal> previous, Map<String, BigDecimal> current) {
-    return new TradeDecisionContext(EVAL_DATE, List.of(), List.of(), List.of(previous, current));
+    return new TradeDecisionContext(
+        EVAL_DATE,
+        List.of(),
+        List.of(),
+        List.of(previous, current),
+        STOCH_UPPER,
+        STOCH_LOWER,
+        RSI_UPPER,
+        RSI_LOWER);
   }
 
   private Map<String, BigDecimal> bar(String value) {

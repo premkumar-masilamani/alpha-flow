@@ -84,14 +84,14 @@ class TradeDecisionCalculatorTest {
             .indicatorDefinitionId(20L)
             .indicatorType(IndicatorType.STOCHASTIC)
             .source(PriceSource.CLOSE)
-            .params(TradeDecisionContextBuilder.STOCHASTIC_PARAMS)
+            .params(Map.of("k", 14, "kSmooth", 3, "dSmooth", 3, "upperBand", 80, "lowerBand", 20))
             .build();
     rsiDef =
         IndicatorDefinition.builder()
             .indicatorDefinitionId(30L)
             .indicatorType(IndicatorType.RSI)
             .source(PriceSource.CLOSE)
-            .params(TradeDecisionContextBuilder.RSI_PARAMS)
+            .params(Map.of("period", 14, "upperBand", 70, "lowerBand", 30))
             .build();
 
     when(indicatorDefinitions.getDefinitions()).thenReturn(List.of(macdDef, stochDef, rsiDef));

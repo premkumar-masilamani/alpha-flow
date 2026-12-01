@@ -1,7 +1,6 @@
 package com.alphaflow.engine.decisions;
 
 import com.alphaflow.common.enums.TradeAction;
-import com.alphaflow.engine.configs.TradeDecisionConfig;
 import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.util.List;
@@ -14,9 +13,9 @@ import org.springframework.stereotype.Component;
  *
  * <ul>
  *   <li><b>BUY:</b> Positive Crossover ({@code %K} crosses above {@code %D}) when {@code %K <
- *       upperBand (80)}.
+ *       upperBand}.
  *   <li><b>SELL:</b> Negative Crossover ({@code %K} crosses below {@code %D}) when {@code %K >
- *       lowerBand (20)}.
+ *       lowerBand}.
  *   <li><b>HOLD:</b> No crossover, or crossover occurs inside an extreme zone.
  * </ul>
  */
@@ -32,12 +31,6 @@ public class DailyStochasticTradeRule implements TradeRule {
   public static final String CONDITION_OVERBOUGHT_FILTERED = "OVERBOUGHT_FILTERED";
   public static final String CONDITION_OVERSOLD_FILTERED = "OVERSOLD_FILTERED";
   public static final String CONDITION_NO_CROSSOVER = "NO_CROSSOVER";
-
-  private final TradeDecisionConfig tradeDecisionConfig;
-
-  public DailyStochasticTradeRule(TradeDecisionConfig tradeDecisionConfig) {
-    this.tradeDecisionConfig = tradeDecisionConfig;
-  }
 
   @Override
   public String getRuleName() {
@@ -61,7 +54,13 @@ public class DailyStochasticTradeRule implements TradeRule {
       BigDecimal previousD = previousBar.get(slowLineKey);
 
       if (currentK != null && currentD != null && previousK != null && previousD != null) {
-        return evaluateValues(currentK, currentD, previousK, previousD);
+        return evaluateValues(
+            currentK,
+            currentD,
+            previousK,
+            previousD,
+            context.stochasticUpperBand(),
+            context.stochasticLowerBand());
       } else {
         return TradeRuleResult.insufficient(RULE_NAME);
       }
@@ -71,7 +70,12 @@ public class DailyStochasticTradeRule implements TradeRule {
   }
 
   private TradeRuleResult evaluateValues(
-      BigDecimal currentK, BigDecimal currentD, BigDecimal previousK, BigDecimal previousD) {
+      BigDecimal currentK,
+      BigDecimal currentD,
+      BigDecimal previousK,
+      BigDecimal previousD,
+      BigDecimal upperBand,
+      BigDecimal lowerBand) {
     Map<String, BigDecimal> values =
         Map.of(
             "k", currentK,
@@ -80,7 +84,7 @@ public class DailyStochasticTradeRule implements TradeRule {
             "prevD", previousD);
 
     if (previousK.compareTo(previousD) <= 0 && currentK.compareTo(currentD) > 0) {
-      if (currentK.compareTo(tradeDecisionConfig.getStochasticUpperBand()) < 0) {
+      if (currentK.compareTo(upperBand) < 0) {
         return TradeRuleResult.signal(
             RULE_NAME, TradeAction.BUY, CONDITION_POSITIVE_CROSSOVER, values);
       } else {
@@ -88,7 +92,7 @@ public class DailyStochasticTradeRule implements TradeRule {
             RULE_NAME, TradeAction.HOLD, CONDITION_OVERBOUGHT_FILTERED, values);
       }
     } else if (previousK.compareTo(previousD) >= 0 && currentK.compareTo(currentD) < 0) {
-      if (currentK.compareTo(tradeDecisionConfig.getStochasticLowerBand()) > 0) {
+      if (currentK.compareTo(lowerBand) > 0) {
         return TradeRuleResult.signal(
             RULE_NAME, TradeAction.SELL, CONDITION_NEGATIVE_CROSSOVER, values);
       } else {

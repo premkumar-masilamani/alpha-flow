@@ -1,6 +1,7 @@
 package com.alphaflow.engine.decisions;
 
 import com.alphaflow.persistence.entities.IndicatorDefinition;
+import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
@@ -16,27 +17,44 @@ import lombok.experimental.UtilityClass;
 
 /**
  * Pure helper aligning daily and weekly indicator maps into {@link TradeDecisionContext} instances
- * and resolving the required {@link IndicatorDefinition} IDs.
+ * and resolving the required {@link IndicatorDefinition} IDs and band thresholds.
  */
 @UtilityClass
 public class TradeDecisionContextBuilder {
 
-  public static final Map<String, Integer> MACD_PARAMS =
-      Map.of("fast", 12, "slow", 26, "signal", 9);
+  public static final Map<String, Integer> MACD_PARAMS = Map.of("fast", 12, "slow", 26, "signal", 9);
   public static final Map<String, Integer> STOCHASTIC_PARAMS =
       Map.of("k", 14, "kSmooth", 3, "dSmooth", 3);
   public static final Map<String, Integer> RSI_PARAMS = Map.of("period", 14);
 
   /**
    * Resolves the three required indicator definitions (MACD 12/26/9, Stochastic 14/3/3, RSI 14) on
-   * CLOSE prices, failing fast if any definition is absent.
+   * CLOSE prices along with their configured {@code upperBand} / {@code lowerBand} thresholds,
+   * failing fast if any definition or band threshold is missing or invalid.
    */
   public static TradeDecisionIndicatorIds resolveIndicatorIds(
       List<IndicatorDefinition> definitions) {
-    Long macdId = findDefinitionId(definitions, IndicatorType.MACD, MACD_PARAMS);
-    Long stochasticId = findDefinitionId(definitions, IndicatorType.STOCHASTIC, STOCHASTIC_PARAMS);
-    Long rsiId = findDefinitionId(definitions, IndicatorType.RSI, RSI_PARAMS);
-    return new TradeDecisionIndicatorIds(macdId, stochasticId, rsiId);
+    IndicatorDefinition macdDef = findDefinition(definitions, IndicatorType.MACD, MACD_PARAMS);
+    IndicatorDefinition stochasticDef =
+        findDefinition(definitions, IndicatorType.STOCHASTIC, STOCHASTIC_PARAMS);
+    IndicatorDefinition rsiDef = findDefinition(definitions, IndicatorType.RSI, RSI_PARAMS);
+
+    BigDecimal stochasticUpper = requireBand(stochasticDef, IndicatorParamKey.UPPER_BAND);
+    BigDecimal stochasticLower = requireBand(stochasticDef, IndicatorParamKey.LOWER_BAND);
+    validateBandOrder(IndicatorType.STOCHASTIC, stochasticLower, stochasticUpper);
+
+    BigDecimal rsiUpper = requireBand(rsiDef, IndicatorParamKey.UPPER_BAND);
+    BigDecimal rsiLower = requireBand(rsiDef, IndicatorParamKey.LOWER_BAND);
+    validateBandOrder(IndicatorType.RSI, rsiLower, rsiUpper);
+
+    return new TradeDecisionIndicatorIds(
+        macdDef.getIndicatorDefinitionId(),
+        stochasticDef.getIndicatorDefinitionId(),
+        rsiDef.getIndicatorDefinitionId(),
+        stochasticUpper,
+        stochasticLower,
+        rsiUpper,
+        rsiLower);
   }
 
   /**
@@ -51,6 +69,7 @@ public class TradeDecisionContextBuilder {
    */
   public static TradeDecisionContext buildContext(
       LocalDate evaluationDate,
+      TradeDecisionIndicatorIds indicatorConfig,
       NavigableMap<LocalDate, Map<String, BigDecimal>> weeklyMacdByDate,
       NavigableMap<LocalDate, Map<String, BigDecimal>> dailyStochasticByDate,
       NavigableMap<LocalDate, Map<String, BigDecimal>> dailyRsiByDate) {
@@ -70,22 +89,69 @@ public class TradeDecisionContextBuilder {
             : List.of();
 
     return new TradeDecisionContext(
-        evaluationDate, weeklyMacdBars, dailyStochasticBars, dailyRsiBars);
+        evaluationDate,
+        weeklyMacdBars,
+        dailyStochasticBars,
+        dailyRsiBars,
+        indicatorConfig.stochasticUpperBand(),
+        indicatorConfig.stochasticLowerBand(),
+        indicatorConfig.rsiUpperBand(),
+        indicatorConfig.rsiLowerBand());
   }
 
-  private static Long findDefinitionId(
+  private static IndicatorDefinition findDefinition(
       List<IndicatorDefinition> definitions,
       IndicatorType indicatorType,
-      Map<String, Integer> expectedParams) {
+      Map<String, Integer> requiredParams) {
     for (IndicatorDefinition definition : definitions) {
       if (definition.getIndicatorType() == indicatorType
           && definition.getSource() == PriceSource.CLOSE
-          && expectedParams.equals(definition.getParams())) {
-        return definition.getIndicatorDefinitionId();
+          && matchesRequiredParams(definition.getParams(), requiredParams)) {
+        return definition;
       }
     }
     throw new IllegalStateException(
-        "Required indicator definition not found: " + indicatorType + " CLOSE " + expectedParams);
+        "Required indicator definition not found: "
+            + indicatorType
+            + " CLOSE "
+            + requiredParams);
+  }
+
+  private static boolean matchesRequiredParams(
+      Map<String, Integer> actualParams, Map<String, Integer> requiredParams) {
+    for (Map.Entry<String, Integer> entry : requiredParams.entrySet()) {
+      if (!entry.getValue().equals(actualParams.get(entry.getKey()))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static BigDecimal requireBand(IndicatorDefinition definition, IndicatorParamKey key) {
+    Integer value = definition.getParams().get(key.getValue());
+    if (value != null) {
+      return BigDecimal.valueOf(value);
+    } else {
+      throw new IllegalStateException(
+          "Missing required param '"
+              + key.getValue()
+              + "' in indicator definition "
+              + definition.getIndicatorType());
+    }
+  }
+
+  private static void validateBandOrder(
+      IndicatorType type, BigDecimal lowerBand, BigDecimal upperBand) {
+    if (lowerBand.compareTo(upperBand) >= 0) {
+      throw new IllegalStateException(
+          "Invalid band thresholds for "
+              + type
+              + ": lowerBand ("
+              + lowerBand
+              + ") must be < upperBand ("
+              + upperBand
+              + ")");
+    }
   }
 
   private static List<Map<String, BigDecimal>> extractTail(

@@ -99,7 +99,14 @@ class WeeklyMacdTradeRuleTest {
   void testInsufficientBarsOrMissingKeysReturnInsufficient() {
     TradeDecisionContext tooFew =
         new TradeDecisionContext(
-            EVAL_DATE, List.of(bar("1.0", "1.0"), bar("1.2", "1.1")), List.of(), List.of());
+            EVAL_DATE,
+            List.of(bar("1.0", "1.0"), bar("1.2", "1.1")),
+            List.of(),
+            List.of(),
+            new BigDecimal("80"),
+            new BigDecimal("20"),
+            new BigDecimal("70"),
+            new BigDecimal("30"));
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
     assertFalse(
@@ -129,7 +136,14 @@ class WeeklyMacdTradeRuleTest {
       Map<String, BigDecimal> previous,
       Map<String, BigDecimal> current) {
     return new TradeDecisionContext(
-        EVAL_DATE, List.of(prior, previous, current), List.of(), List.of());
+        EVAL_DATE,
+        List.of(prior, previous, current),
+        List.of(),
+        List.of(),
+        new BigDecimal("80"),
+        new BigDecimal("20"),
+        new BigDecimal("70"),
+        new BigDecimal("30"));
   }
 
   private Map<String, BigDecimal> bar(String macd, String signal) {

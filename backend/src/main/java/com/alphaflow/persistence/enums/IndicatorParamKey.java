@@ -11,7 +11,9 @@ public enum IndicatorParamKey {
   K("k"),
   K_SMOOTH("kSmooth"),
   D_SMOOTH("dSmooth"),
-  STD_DEV("stdDev");
+  STD_DEV("stdDev"),
+  UPPER_BAND("upperBand"),
+  LOWER_BAND("lowerBand");
 
   private final String value;
 

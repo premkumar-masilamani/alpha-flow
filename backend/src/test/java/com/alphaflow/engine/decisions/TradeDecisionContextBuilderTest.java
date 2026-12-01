@@ -17,6 +17,11 @@ import org.junit.jupiter.api.Test;
 
 class TradeDecisionContextBuilderTest {
 
+  private static final Map<String, Integer> FULL_STOCH_PARAMS =
+      Map.of("k", 14, "kSmooth", 3, "dSmooth", 3, "upperBand", 80, "lowerBand", 20);
+  private static final Map<String, Integer> FULL_RSI_PARAMS =
+      Map.of("period", 14, "upperBand", 70, "lowerBand", 30);
+
   @Test
   void testResolveIndicatorIdsSucceedsWhenAllPresent() {
     List<IndicatorDefinition> definitions =
@@ -49,26 +54,72 @@ class TradeDecisionContextBuilderTest {
                 .indicatorDefinitionId(20L)
                 .indicatorType(IndicatorType.STOCHASTIC)
                 .source(PriceSource.CLOSE)
-                .params(TradeDecisionContextBuilder.STOCHASTIC_PARAMS)
+                .params(FULL_STOCH_PARAMS)
                 .build(),
             IndicatorDefinition.builder()
                 .indicatorDefinitionId(30L)
                 .indicatorType(IndicatorType.RSI)
                 .source(PriceSource.CLOSE)
-                .params(TradeDecisionContextBuilder.RSI_PARAMS)
+                .params(FULL_RSI_PARAMS)
                 .build());
 
     TradeDecisionIndicatorIds ids = TradeDecisionContextBuilder.resolveIndicatorIds(definitions);
     assertEquals(10L, ids.macdDefinitionId());
     assertEquals(20L, ids.stochasticDefinitionId());
     assertEquals(30L, ids.rsiDefinitionId());
+    assertEquals(new BigDecimal("80"), ids.stochasticUpperBand());
+    assertEquals(new BigDecimal("20"), ids.stochasticLowerBand());
+    assertEquals(new BigDecimal("70"), ids.rsiUpperBand());
+    assertEquals(new BigDecimal("30"), ids.rsiLowerBand());
   }
 
   @Test
-  void testResolveIndicatorIdsThrowsWhenDefinitionMissing() {
+  void testResolveIndicatorIdsThrowsWhenDefinitionOrBandsMissingOrInvalid() {
     assertThrows(
         IllegalStateException.class,
         () -> TradeDecisionContextBuilder.resolveIndicatorIds(List.of()));
+
+    IndicatorDefinition macdDef =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(10L)
+            .indicatorType(IndicatorType.MACD)
+            .source(PriceSource.CLOSE)
+            .params(TradeDecisionContextBuilder.MACD_PARAMS)
+            .build();
+    IndicatorDefinition stochWithoutBands =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(20L)
+            .indicatorType(IndicatorType.STOCHASTIC)
+            .source(PriceSource.CLOSE)
+            .params(TradeDecisionContextBuilder.STOCHASTIC_PARAMS)
+            .build();
+    IndicatorDefinition rsiValid =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(30L)
+            .indicatorType(IndicatorType.RSI)
+            .source(PriceSource.CLOSE)
+            .params(FULL_RSI_PARAMS)
+            .build();
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            TradeDecisionContextBuilder.resolveIndicatorIds(
+                List.of(macdDef, stochWithoutBands, rsiValid)));
+
+    IndicatorDefinition stochInvertedBands =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(20L)
+            .indicatorType(IndicatorType.STOCHASTIC)
+            .source(PriceSource.CLOSE)
+            .params(Map.of("k", 14, "kSmooth", 3, "dSmooth", 3, "upperBand", 20, "lowerBand", 80))
+            .build();
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            TradeDecisionContextBuilder.resolveIndicatorIds(
+                List.of(macdDef, stochInvertedBands, rsiValid)));
   }
 
   @Test
@@ -89,10 +140,19 @@ class TradeDecisionContextBuilderTest {
     dailyRsi.put(LocalDate.of(2026, 11, 25), Map.of("value", new BigDecimal("52")));
     dailyRsi.put(LocalDate.of(2026, 11, 26), Map.of("value", new BigDecimal("55")));
 
-    // Thursday Nov 26 aligns to Monday Nov 23 (takes Nov 9, Nov 16, Nov 23)
+    TradeDecisionIndicatorIds config =
+        new TradeDecisionIndicatorIds(
+            10L,
+            20L,
+            30L,
+            new BigDecimal("80"),
+            new BigDecimal("20"),
+            new BigDecimal("70"),
+            new BigDecimal("30"));
+
     TradeDecisionContext context =
         TradeDecisionContextBuilder.buildContext(
-            LocalDate.of(2026, 11, 26), weeklyMacd, dailyStoch, dailyRsi);
+            LocalDate.of(2026, 11, 26), config, weeklyMacd, dailyStoch, dailyRsi);
 
     assertEquals(3, context.weeklyMacdBars().size());
     assertEquals(BigDecimal.TWO, context.weeklyMacdBars().getFirst().get("macd"));
@@ -104,13 +164,25 @@ class TradeDecisionContextBuilderTest {
 
     assertEquals(2, context.dailyRsiBars().size());
     assertEquals(new BigDecimal("55"), context.dailyRsiBars().getLast().get("value"));
+    assertEquals(new BigDecimal("80"), context.stochasticUpperBand());
+    assertEquals(new BigDecimal("30"), context.rsiLowerBand());
   }
 
   @Test
   void testBuildContextReturnsEmptyDailyListsWhenDateMissing() {
+    TradeDecisionIndicatorIds config =
+        new TradeDecisionIndicatorIds(
+            10L,
+            20L,
+            30L,
+            new BigDecimal("80"),
+            new BigDecimal("20"),
+            new BigDecimal("70"),
+            new BigDecimal("30"));
+
     TradeDecisionContext context =
         TradeDecisionContextBuilder.buildContext(
-            LocalDate.of(2026, 11, 26), new TreeMap<>(), new TreeMap<>(), new TreeMap<>());
+            LocalDate.of(2026, 11, 26), config, new TreeMap<>(), new TreeMap<>(), new TreeMap<>());
 
     assertTrue(context.weeklyMacdBars().isEmpty());
     assertTrue(context.dailyStochasticBars().isEmpty());

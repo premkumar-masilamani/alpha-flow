@@ -148,7 +148,7 @@ public class TradeDecisionCalculator implements PipelineJob {
     for (LocalDate evaluationDate : candidateDates) {
       TradeDecisionContext context =
           TradeDecisionContextBuilder.buildContext(
-              evaluationDate, weeklyMacdByDate, dailyStochasticByDate, dailyRsiByDate);
+              evaluationDate, indicatorIds, weeklyMacdByDate, dailyStochasticByDate, dailyRsiByDate);
       Optional<TradeDecisionEvaluation> evaluation = tradeDecisionEvaluator.evaluate(context);
       if (evaluation.isPresent()) {
         List<TradeRuleDetail> ruleDetails =

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.TradeAction;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,15 @@ import org.junit.jupiter.api.Test;
 class TradeDecisionEvaluatorTest {
 
   private static final TradeDecisionContext EMPTY_CONTEXT =
-      new TradeDecisionContext(LocalDate.of(2026, 11, 27), List.of(), List.of(), List.of());
+      new TradeDecisionContext(
+          LocalDate.of(2026, 11, 27),
+          List.of(),
+          List.of(),
+          List.of(),
+          new BigDecimal("80"),
+          new BigDecimal("20"),
+          new BigDecimal("70"),
+          new BigDecimal("30"));
 
   @Test
   void testConstructorRejectsNullOrEmptyRules() {

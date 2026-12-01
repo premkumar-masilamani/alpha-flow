@@ -851,17 +851,22 @@ const Chart: React.FC<ChartProps> = ({
                         console.error('Failed to set indicator line data:', err);
                     }
 
-                    // Add hardcoded bounds lines for subpane oscillator series
+                    // Read configured upperBand / lowerBand bounds from indicator_definitions params
                     if (placement === 'oscillator') {
-                        let upper: number | undefined;
-                        let lower: number | undefined;
-                        if (series.type === 'RSI') {
-                            upper = 70;
-                            lower = 30;
-                        } else if (series.type === 'STOCHASTIC') {
-                            upper = 80;
-                            lower = 20;
+                        const parsedParams: Record<string, number> = {};
+                        if (series.params) {
+                            for (const pair of series.params.split(',')) {
+                                const [key, rawValue] = pair.split('=');
+                                if (key && rawValue !== undefined) {
+                                    const numericValue = Number(rawValue.trim());
+                                    if (!Number.isNaN(numericValue)) {
+                                        parsedParams[key.trim()] = numericValue;
+                                    }
+                                }
+                            }
                         }
+                        const upper = parsedParams.upperBand;
+                        const lower = parsedParams.lowerBand;
 
                         if (upper !== undefined && upper !== null) {
                             line.createPriceLine({
