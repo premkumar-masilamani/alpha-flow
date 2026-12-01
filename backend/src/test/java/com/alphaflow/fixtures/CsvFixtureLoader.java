@@ -2,14 +2,18 @@ package com.alphaflow.fixtures;
 
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +37,9 @@ public final class CsvFixtureLoader {
           COLUMN_PRICE_CLOSE,
           COLUMN_VOLUME);
 
+  private static final String SHA256_SUFFIX = ".sha256";
+  private static final String SHA256_ALGORITHM = "SHA-256";
+
   public static MarketDataFixture load(String classpathResource) {
     if (StringUtils.isNotBlank(classpathResource)) {
       String normalizedPath =
@@ -40,8 +47,13 @@ public final class CsvFixtureLoader {
       try (InputStream resourceStream =
           CsvFixtureLoader.class.getResourceAsStream(normalizedPath)) {
         if (resourceStream != null) {
+          byte[] contentBytes = resourceStream.readAllBytes();
+          String expectedSha = loadExpectedSha256(classpathResource, normalizedPath);
+          verifySha256(classpathResource, contentBytes, expectedSha);
           try (BufferedReader reader =
-              new BufferedReader(new InputStreamReader(resourceStream, StandardCharsets.UTF_8))) {
+              new BufferedReader(
+                  new InputStreamReader(
+                      new ByteArrayInputStream(contentBytes), StandardCharsets.UTF_8))) {
             return load(classpathResource, reader);
           }
         } else {
@@ -133,6 +145,51 @@ public final class CsvFixtureLoader {
       }
     } else {
       throw new IllegalArgumentException("Fixture CSV is missing a header row: " + sourceName);
+    }
+  }
+
+  private static String loadExpectedSha256(String classpathResource, String normalizedPath)
+      throws IOException {
+    String shaPath = normalizedPath + SHA256_SUFFIX;
+    try (InputStream shaStream = CsvFixtureLoader.class.getResourceAsStream(shaPath)) {
+      if (shaStream != null) {
+        String rawChecksum = new String(shaStream.readAllBytes(), StandardCharsets.UTF_8).trim();
+        if (StringUtils.isNotBlank(rawChecksum)) {
+          return rawChecksum.split("\\s+")[0];
+        } else {
+          throw new IllegalStateException(
+              "Fixture SHA-256 checksum file is blank: " + classpathResource + SHA256_SUFFIX);
+        }
+      } else {
+        throw new IllegalStateException(
+            "Mandatory fixture SHA-256 checksum file not found on classpath: "
+                + classpathResource
+                + SHA256_SUFFIX);
+      }
+    }
+  }
+
+  static void verifySha256(String sourceName, byte[] contentBytes, String expectedSha) {
+    String actualSha = computeSha256(contentBytes);
+    if (!actualSha.equalsIgnoreCase(expectedSha)) {
+      throw new IllegalStateException(
+          "SHA-256 checksum verification failed for fixture "
+              + sourceName
+              + " (expected="
+              + expectedSha
+              + ", actual="
+              + actualSha
+              + ")");
+    }
+  }
+
+  static String computeSha256(byte[] contentBytes) {
+    try {
+      MessageDigest digest = MessageDigest.getInstance(SHA256_ALGORITHM);
+      return HexFormat.of().formatHex(digest.digest(contentBytes));
+    } catch (NoSuchAlgorithmException algorithmException) {
+      throw new IllegalStateException(
+          "SHA-256 algorithm unavailable in JVM", algorithmException);
     }
   }
 

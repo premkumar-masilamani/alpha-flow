@@ -174,4 +174,18 @@ class CsvFixtureLoaderTest {
             CsvFixtureLoader.load(
                 "header_only.csv", new BufferedReader(new StringReader(headerOnlyCsv))));
   }
+
+  @Test
+  void failsFastWhenSha256DoesNotMatchOrIsMissing() {
+    byte[] payload = "sample,csv\n1,2\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    String validSha = CsvFixtureLoader.computeSha256(payload);
+    CsvFixtureLoader.verifySha256("sample.csv", payload, validSha);
+
+    assertThrows(
+        IllegalStateException.class,
+        () -> CsvFixtureLoader.verifySha256("sample.csv", payload, "0000deadbeef"));
+    assertThrows(
+        IllegalStateException.class,
+        () -> CsvFixtureLoader.load("fixtures/indicator_definitions.json"));
+  }
 }
