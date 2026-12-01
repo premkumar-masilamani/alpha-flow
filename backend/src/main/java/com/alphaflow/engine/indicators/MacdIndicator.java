@@ -1,12 +1,14 @@
 package com.alphaflow.engine.indicators;
 
+import com.alphaflow.engine.indicators.dtos.IndicatorComputationPoint;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.EmaAccumulator;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,9 +29,41 @@ public class MacdIndicator implements Indicator {
   }
 
   @Override
+  public boolean isStateful() {
+    return true;
+  }
+
+  @Override
+  public int requiredLookback(IndicatorParams params) {
+    return params.getInt(IndicatorParamKey.SLOW) + params.getInt(IndicatorParamKey.SIGNAL, 9) - 1;
+  }
+
+  @Override
+  public boolean hasCompleteState(Map<String, BigDecimal> state) {
+    return state != null
+        && state.get(IndicatorStateKey.FAST_EMA.getValue()) != null
+        && state.get(IndicatorStateKey.SLOW_EMA.getValue()) != null
+        && state.get(IndicatorStateKey.SIGNAL_EMA.getValue()) != null;
+  }
+
+  @Override
   public Map<LocalDate, Map<String, BigDecimal>> compute(
       List<PriceBar> bars, IndicatorParams params, PriceSource source) {
-    // 1. Setup and parameter retrieval
+    Map<LocalDate, IndicatorComputationPoint> stateful =
+        computeStateful(bars, params, source, null);
+    Map<LocalDate, Map<String, BigDecimal>> values = new LinkedHashMap<>(stateful.size());
+    for (Map.Entry<LocalDate, IndicatorComputationPoint> entry : stateful.entrySet()) {
+      values.put(entry.getKey(), entry.getValue().values());
+    }
+    return values;
+  }
+
+  @Override
+  public Map<LocalDate, IndicatorComputationPoint> computeStateful(
+      List<PriceBar> bars,
+      IndicatorParams params,
+      PriceSource source,
+      Map<String, BigDecimal> initialState) {
     int fastPeriod = params.getInt(IndicatorParamKey.FAST);
     int slowPeriod = params.getInt(IndicatorParamKey.SLOW);
     int signalPeriod = params.getInt(IndicatorParamKey.SIGNAL, 9);
@@ -42,45 +76,55 @@ public class MacdIndicator implements Indicator {
         signalPeriod,
         source);
 
-    // Create stateful fast, slow, and signal accumulators
-    EmaAccumulator fast = EmaAccumulator.fresh(fastPeriod);
-    EmaAccumulator slow = EmaAccumulator.fresh(slowPeriod);
-    EmaAccumulator signal = EmaAccumulator.fresh(signalPeriod);
+    EmaAccumulator fast;
+    EmaAccumulator slow;
+    EmaAccumulator signal;
+    if (hasCompleteState(initialState)) {
+      fast =
+          EmaAccumulator.seeded(fastPeriod, initialState.get(IndicatorStateKey.FAST_EMA.getValue()));
+      slow =
+          EmaAccumulator.seeded(slowPeriod, initialState.get(IndicatorStateKey.SLOW_EMA.getValue()));
+      signal =
+          EmaAccumulator.seeded(
+              signalPeriod, initialState.get(IndicatorStateKey.SIGNAL_EMA.getValue()));
+    } else {
+      fast = EmaAccumulator.fresh(fastPeriod);
+      slow = EmaAccumulator.fresh(slowPeriod);
+      signal = EmaAccumulator.fresh(signalPeriod);
+    }
 
-    Map<LocalDate, Map<String, BigDecimal>> values = new java.util.LinkedHashMap<>();
+    Map<LocalDate, IndicatorComputationPoint> points = new LinkedHashMap<>();
 
     for (PriceBar bar : bars) {
       BigDecimal value = bar.valueFor(source);
-      // Feed values to fast and slow EMAs
       fast.next(value);
       slow.next(value);
 
-      // 2. Seeding stage: wait until both fast & slow EMAs are seeded (usually limited by slow
-      // period)
       if (!fast.isSeeded() || !slow.isSeeded()) {
         continue;
       }
 
-      // 3. Calculate MACD Line = Fast EMA - Slow EMA (calculated at 12 decimals internal scale)
       BigDecimal macd = IndicatorMath.internal(fast.current().subtract(slow.current()));
       Map<String, BigDecimal> barValues = new LinkedHashMap<>();
-      barValues.put(IndicatorOutputKey.MACD.getValue(), IndicatorMath.publish(macd));
+      barValues.put(IndicatorValueKey.MACD.getValue(), IndicatorMath.publish(macd));
 
-      // Feed MACD line value into the signal EMA accumulator
+      Map<String, BigDecimal> barState = new LinkedHashMap<>();
+      barState.put(IndicatorStateKey.FAST_EMA.getValue(), fast.current());
+      barState.put(IndicatorStateKey.SLOW_EMA.getValue(), slow.current());
+
       Optional<BigDecimal> signalEma = signal.next(macd);
 
-      // 4. Seeding stage for signal EMA: wait until signal EMA is seeded
       if (signalEma.isPresent()) {
         BigDecimal signalVal = signalEma.get();
-        barValues.put(IndicatorOutputKey.SIGNAL.getValue(), IndicatorMath.publish(signalVal));
+        barValues.put(IndicatorValueKey.SIGNAL.getValue(), IndicatorMath.publish(signalVal));
 
-        // Calculate Histogram = MACD Line - Signal Line
         BigDecimal histogram = IndicatorMath.internal(macd.subtract(signalVal));
-        barValues.put(IndicatorOutputKey.HISTOGRAM.getValue(), IndicatorMath.publish(histogram));
+        barValues.put(IndicatorValueKey.HISTOGRAM.getValue(), IndicatorMath.publish(histogram));
+        barState.put(IndicatorStateKey.SIGNAL_EMA.getValue(), signal.current());
       }
-      values.put(bar.date(), barValues);
+      points.put(bar.date(), IndicatorComputationPoint.stateful(barValues, barState));
     }
 
-    return values;
+    return points;
   }
 }

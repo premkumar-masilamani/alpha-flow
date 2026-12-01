@@ -3,9 +3,9 @@ package com.alphaflow.engine.indicators;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +23,11 @@ public class SmaIndicator implements Indicator {
   @Override
   public IndicatorType type() {
     return IndicatorType.SMA;
+  }
+
+  @Override
+  public int requiredLookback(IndicatorParams params) {
+    return params.getInt(IndicatorParamKey.PERIOD);
   }
 
   @Override
@@ -59,7 +64,7 @@ public class SmaIndicator implements Indicator {
         BigDecimal sma = IndicatorMath.divide(sum, BigDecimal.valueOf(period));
         // Round for publication (4 decimal places) and save
         values.put(
-            bar.date(), Map.of(IndicatorOutputKey.VALUE.getValue(), IndicatorMath.publish(sma)));
+            bar.date(), Map.of(IndicatorValueKey.VALUE.getValue(), IndicatorMath.publish(sma)));
       }
     }
     return values;

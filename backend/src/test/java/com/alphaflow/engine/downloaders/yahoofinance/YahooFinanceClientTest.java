@@ -30,7 +30,7 @@ class YahooFinanceClientTest {
     server = HttpServer.create(new InetSocketAddress(0), 0);
     byte[] validJson;
     try (InputStream in =
-        YahooFinanceClientTest.class.getResourceAsStream("/yahoo_response.json")) {
+        YahooFinanceClientTest.class.getResourceAsStream("/yahoo/yahoo_response.json")) {
       validJson = (in != null) ? in.readAllBytes() : new byte[0];
     }
 

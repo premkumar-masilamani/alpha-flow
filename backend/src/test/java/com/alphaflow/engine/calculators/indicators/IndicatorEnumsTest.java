@@ -2,8 +2,9 @@ package com.alphaflow.engine.calculators.indicators;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
+import com.alphaflow.persistence.enums.IndicatorStateKey;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import org.junit.jupiter.api.Test;
 
 class IndicatorEnumsTest {
@@ -21,17 +22,17 @@ class IndicatorEnumsTest {
   }
 
   @Test
-  void testIndicatorOutputKeyValuesMatchDatabaseSchema() {
-    assertEquals("value", IndicatorOutputKey.VALUE.getValue());
-    assertEquals("macd", IndicatorOutputKey.MACD.getValue());
-    assertEquals("signal", IndicatorOutputKey.SIGNAL.getValue());
-    assertEquals("histogram", IndicatorOutputKey.HISTOGRAM.getValue());
-    assertEquals("k", IndicatorOutputKey.K.getValue());
-    assertEquals("d", IndicatorOutputKey.D.getValue());
-    assertEquals("upper", IndicatorOutputKey.UPPER.getValue());
-    assertEquals("middle", IndicatorOutputKey.MIDDLE.getValue());
-    assertEquals("lower", IndicatorOutputKey.LOWER.getValue());
-    assertEquals("bandwidth", IndicatorOutputKey.BANDWIDTH.getValue());
+  void testIndicatorValueKeyValuesMatchDatabaseSchema() {
+    assertEquals("value", IndicatorValueKey.VALUE.getValue());
+    assertEquals("macd", IndicatorValueKey.MACD.getValue());
+    assertEquals("signal", IndicatorValueKey.SIGNAL.getValue());
+    assertEquals("histogram", IndicatorValueKey.HISTOGRAM.getValue());
+    assertEquals("k", IndicatorValueKey.K.getValue());
+    assertEquals("d", IndicatorValueKey.D.getValue());
+    assertEquals("upper", IndicatorValueKey.UPPER.getValue());
+    assertEquals("middle", IndicatorValueKey.MIDDLE.getValue());
+    assertEquals("lower", IndicatorValueKey.LOWER.getValue());
+    assertEquals("bandwidth", IndicatorValueKey.BANDWIDTH.getValue());
   }
 
   @Test
@@ -45,12 +46,30 @@ class IndicatorEnumsTest {
   }
 
   @Test
-  void testIndicatorOutputKeyFrom() {
-    assertEquals(IndicatorOutputKey.VALUE, IndicatorOutputKey.from("value"));
-    assertEquals(IndicatorOutputKey.VALUE, IndicatorOutputKey.from("VALUE"));
-    org.junit.jupiter.api.Assertions.assertNull(IndicatorOutputKey.from(null));
-    org.junit.jupiter.api.Assertions.assertNull(IndicatorOutputKey.from(""));
+  void testIndicatorValueKeyFrom() {
+    assertEquals(IndicatorValueKey.VALUE, IndicatorValueKey.from("value"));
+    assertEquals(IndicatorValueKey.VALUE, IndicatorValueKey.from("VALUE"));
+    org.junit.jupiter.api.Assertions.assertNull(IndicatorValueKey.from(null));
+    org.junit.jupiter.api.Assertions.assertNull(IndicatorValueKey.from(""));
     org.junit.jupiter.api.Assertions.assertThrows(
-        IllegalArgumentException.class, () -> IndicatorOutputKey.from("unknown"));
+        IllegalArgumentException.class, () -> IndicatorValueKey.from("unknown"));
+  }
+
+  @Test
+  void testIndicatorStateKeyValuesAndFrom() {
+    assertEquals("ema", IndicatorStateKey.EMA.getValue());
+    assertEquals("fastEma", IndicatorStateKey.FAST_EMA.getValue());
+    assertEquals("slowEma", IndicatorStateKey.SLOW_EMA.getValue());
+    assertEquals("signalEma", IndicatorStateKey.SIGNAL_EMA.getValue());
+    assertEquals("avgGain", IndicatorStateKey.AVG_GAIN.getValue());
+    assertEquals("avgLoss", IndicatorStateKey.AVG_LOSS.getValue());
+    assertEquals("priceClose", IndicatorStateKey.PRICE_CLOSE.getValue());
+
+    assertEquals(IndicatorStateKey.FAST_EMA, IndicatorStateKey.from("fastEma"));
+    assertEquals(IndicatorStateKey.FAST_EMA, IndicatorStateKey.from("FAST_EMA"));
+    org.junit.jupiter.api.Assertions.assertNull(IndicatorStateKey.from(null));
+    org.junit.jupiter.api.Assertions.assertNull(IndicatorStateKey.from(" "));
+    org.junit.jupiter.api.Assertions.assertThrows(
+        IllegalArgumentException.class, () -> IndicatorStateKey.from("unknown"));
   }
 }

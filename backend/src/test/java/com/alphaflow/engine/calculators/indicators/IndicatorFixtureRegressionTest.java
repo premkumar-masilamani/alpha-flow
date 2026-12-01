@@ -104,7 +104,6 @@ class IndicatorFixtureRegressionTest {
                   + outputKey);
     }
 
-    int totalValueChecks = 0;
     for (Map.Entry<LocalDate, Map<String, BigDecimal>> barEntry : computed.entrySet()) {
       LocalDate date = barEntry.getKey();
       Map<String, BigDecimal> actualBarValues = barEntry.getValue();
@@ -116,6 +115,19 @@ class IndicatorFixtureRegressionTest {
         }
       }
 
+      if (!expectedKeysForDate.equals(actualBarValues.keySet())) {
+        System.out.println(
+            "[INDICATOR-FIXTURE] "
+                + timeframe
+                + " | "
+                + caseName
+                + " | FAIL | date="
+                + date
+                + " expectedKeys="
+                + expectedKeysForDate
+                + " actualKeys="
+                + actualBarValues.keySet());
+      }
       assertEquals(
           expectedKeysForDate,
           actualBarValues.keySet(),
@@ -127,6 +139,21 @@ class IndicatorFixtureRegressionTest {
         String columnName = fixtureCase.outputKeyToColumn().get(outputKey);
         BigDecimal expectedValue = fixture.expectedSeries(columnName).get(date);
 
+        if (actualValue.compareTo(expectedValue) != 0) {
+          System.out.println(
+              "[INDICATOR-FIXTURE] "
+                  + timeframe
+                  + " | "
+                  + caseName
+                  + " | FAIL | date="
+                  + date
+                  + " key="
+                  + outputKey
+                  + " expected="
+                  + expectedValue
+                  + " actual="
+                  + actualValue);
+        }
         assertEquals(
             0,
             actualValue.compareTo(expectedValue),
@@ -143,40 +170,10 @@ class IndicatorFixtureRegressionTest {
                     + expectedValue
                     + " actual="
                     + actualValue);
-        totalValueChecks++;
       }
     }
 
-    int totalBars = fixture.bars().size();
-    int computedBars = computed.size();
-    int warmupBars = totalBars - computedBars;
-    LocalDate firstDate = fixture.bars().getFirst().date();
-    LocalDate lastDate = fixture.bars().getLast().date();
-    System.out.println(
-        "[INDICATOR-FIXTURE] Timeframe="
-            + timeframe
-            + " | Indicator="
-            + caseName
-            + " | Source="
-            + fixtureCase.source()
-            + " | Params="
-            + fixtureCase.params().canonical()
-            + " | Bars="
-            + computedBars
-            + "/"
-            + totalBars
-            + " computed ("
-            + warmupBars
-            + " warm-up blank, "
-            + firstDate
-            + ".."
-            + lastDate
-            + ")"
-            + " | OutputKeys="
-            + fixtureCase.outputKeyToColumn().keySet()
-            + " | ValueAssertions="
-            + totalValueChecks
-            + " | PASS");
+    System.out.println("[INDICATOR-FIXTURE] " + timeframe + " | " + caseName + " | PASS");
   }
 
   @Test

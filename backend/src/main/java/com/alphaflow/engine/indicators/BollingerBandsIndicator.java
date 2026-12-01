@@ -3,9 +3,9 @@ package com.alphaflow.engine.indicators;
 import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -29,6 +29,11 @@ public class BollingerBandsIndicator implements Indicator {
   @Override
   public IndicatorType type() {
     return IndicatorType.BB;
+  }
+
+  @Override
+  public int requiredLookback(IndicatorParams params) {
+    return params.getInt(IndicatorParamKey.PERIOD);
   }
 
   @Override
@@ -102,10 +107,10 @@ public class BollingerBandsIndicator implements Indicator {
         values.put(
             bar.date(),
             Map.of(
-                IndicatorOutputKey.UPPER.getValue(), IndicatorMath.publish(upper),
-                IndicatorOutputKey.MIDDLE.getValue(), IndicatorMath.publish(sma),
-                IndicatorOutputKey.LOWER.getValue(), IndicatorMath.publish(lower),
-                IndicatorOutputKey.BANDWIDTH.getValue(), IndicatorMath.publish(bandwidth)));
+                IndicatorValueKey.UPPER.getValue(), IndicatorMath.publish(upper),
+                IndicatorValueKey.MIDDLE.getValue(), IndicatorMath.publish(sma),
+                IndicatorValueKey.LOWER.getValue(), IndicatorMath.publish(lower),
+                IndicatorValueKey.BANDWIDTH.getValue(), IndicatorMath.publish(bandwidth)));
       }
     }
 

@@ -23,7 +23,7 @@ class YahooResponseParserTest {
   @Test
   void testParseValidJson() throws IOException {
     String json;
-    try (var is = getClass().getResourceAsStream("/yahoo_response.json")) {
+    try (var is = getClass().getResourceAsStream("/yahoo/yahoo_response.json")) {
       json = new String(is.readAllBytes(), StandardCharsets.UTF_8);
     }
 
@@ -49,7 +49,7 @@ class YahooResponseParserTest {
   @Test
   void testParsePreservesUtcDateForUsAndInTickers() throws IOException {
     String json;
-    try (var is = getClass().getResourceAsStream("/yahoo_response.json")) {
+    try (var is = getClass().getResourceAsStream("/yahoo/yahoo_response.json")) {
       json = new String(is.readAllBytes(), StandardCharsets.UTF_8);
     }
 
@@ -97,12 +97,12 @@ class YahooResponseParserTest {
     assertTrue(YahooResponseParser.parse("{\"chart\": {\"result\": null}}", ticker).isEmpty());
     assertTrue(YahooResponseParser.parse("{\"chart\": {\"result\": []}}", ticker).isEmpty());
 
-    try (var is = getClass().getResourceAsStream("/yahoo_empty_response.json")) {
+    try (var is = getClass().getResourceAsStream("/yahoo/yahoo_empty_response.json")) {
       String json = new String(is.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(YahooResponseParser.parse(json, ticker).isEmpty());
     }
 
-    try (var is = getClass().getResourceAsStream("/yahoo_response_result_null.json")) {
+    try (var is = getClass().getResourceAsStream("/yahoo/yahoo_response_result_null.json")) {
       String json = new String(is.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(YahooResponseParser.parse(json, ticker).isEmpty());
     }
@@ -130,12 +130,12 @@ class YahooResponseParserTest {
                 ticker)
             .isEmpty());
 
-    try (var is = getClass().getResourceAsStream("/yahoo_response_missing.json")) {
+    try (var is = getClass().getResourceAsStream("/yahoo/yahoo_response_missing.json")) {
       String json = new String(is.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(YahooResponseParser.parse(json, ticker).isEmpty());
     }
 
-    try (var is = getClass().getResourceAsStream("/yahoo_response_missing_timestamps.json")) {
+    try (var is = getClass().getResourceAsStream("/yahoo/yahoo_response_missing_timestamps.json")) {
       String json = new String(is.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(YahooResponseParser.parse(json, ticker).isEmpty());
     }
@@ -187,7 +187,7 @@ class YahooResponseParserTest {
   @Test
   void testParseNullAndInvalidBars() throws IOException {
     Ticker ticker = new Ticker();
-    try (var is = getClass().getResourceAsStream("/yahoo_response_nulls.json")) {
+    try (var is = getClass().getResourceAsStream("/yahoo/yahoo_response_nulls.json")) {
       String json = new String(is.readAllBytes(), StandardCharsets.UTF_8);
       List<DailyPrice> list = YahooResponseParser.parse(json, ticker);
       assertNotNull(list);

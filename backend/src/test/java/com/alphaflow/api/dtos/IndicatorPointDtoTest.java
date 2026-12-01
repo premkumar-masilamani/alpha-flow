@@ -3,7 +3,7 @@ package com.alphaflow.api.dtos;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.alphaflow.persistence.enums.IndicatorOutputKey;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
@@ -23,16 +23,16 @@ class IndicatorPointDtoTest {
                     "histogram", new BigDecimal("0.3")))
             .build();
 
-    assertEquals(new BigDecimal("1.5"), point.getValue(IndicatorOutputKey.MACD));
-    assertEquals(new BigDecimal("1.2"), point.getValue(IndicatorOutputKey.SIGNAL));
-    assertEquals(new BigDecimal("0.3"), point.getValue(IndicatorOutputKey.HISTOGRAM));
-    assertNull(point.getValue(IndicatorOutputKey.VALUE));
+    assertEquals(new BigDecimal("1.5"), point.getValue(IndicatorValueKey.MACD));
+    assertEquals(new BigDecimal("1.2"), point.getValue(IndicatorValueKey.SIGNAL));
+    assertEquals(new BigDecimal("0.3"), point.getValue(IndicatorValueKey.HISTOGRAM));
+    assertNull(point.getValue(IndicatorValueKey.VALUE));
   }
 
   @Test
   void testGetValueWithNullValues() {
     IndicatorPointDto point =
         IndicatorPointDto.builder().date(LocalDate.now()).values(null).build();
-    assertNull(point.getValue(IndicatorOutputKey.MACD));
+    assertNull(point.getValue(IndicatorValueKey.MACD));
   }
 }
