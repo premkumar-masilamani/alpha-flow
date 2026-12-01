@@ -55,15 +55,6 @@
     }
   },
   {
-    "name": "SMA(CLOSE, period=20)",
-    "indicatorType": "SMA",
-    "source": "CLOSE",
-    "params": "period=20",
-    "outputKeyToColumn": {
-      "value": "sma_close_20"
-    }
-  },
-  {
     "name": "MACD(CLOSE, fast=12, slow=26, signal=9)",
     "indicatorType": "MACD",
     "source": "CLOSE",

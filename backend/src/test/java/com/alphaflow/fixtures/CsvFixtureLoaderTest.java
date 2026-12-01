@@ -18,7 +18,7 @@ class CsvFixtureLoaderTest {
   private static final String WEEKLY_FIXTURE_PATH = "fixtures/aapl_weekly.csv";
   private static final int EXPECTED_DAILY_BAR_COUNT = 250;
   private static final int EXPECTED_WEEKLY_BAR_COUNT = 52;
-  private static final int EXPECTED_INDICATOR_COLUMN_COUNT = 15;
+  private static final int EXPECTED_INDICATOR_COLUMN_COUNT = 14;
 
   @Test
   void loadsDailyFixtureWithExpectedRowCountDateRangeAndColumns() {
@@ -29,7 +29,7 @@ class CsvFixtureLoaderTest {
     assertEquals(LocalDate.of(2025, 1, 2), fixture.bars().getFirst().date());
     assertEquals(LocalDate.of(2025, 12, 31), fixture.bars().getLast().date());
     assertEquals(EXPECTED_INDICATOR_COLUMN_COUNT, fixture.columnNames().size());
-    assertTrue(fixture.columnNames().contains("sma_close_20"));
+    assertTrue(fixture.columnNames().contains("sma_volume_20"));
     assertTrue(fixture.columnNames().contains("bb_close_20_2_bandwidth"));
   }
 
@@ -67,7 +67,7 @@ class CsvFixtureLoaderTest {
         UnsupportedOperationException.class,
         () ->
             fixture
-                .expectedSeries("sma_close_20")
+                .expectedSeries("sma_volume_20")
                 .put(LocalDate.of(2026, 1, 2), BigDecimal.valueOf(100)));
     assertThrows(UnsupportedOperationException.class, () -> fixture.columnNames().add("injected"));
   }
