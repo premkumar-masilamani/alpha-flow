@@ -230,3 +230,8 @@ if (dailyBars.size() >= MIN_BARS) {
 - **Partial-Key Warm-Up Windows in Multi-Output Indicators**: `MacdIndicator` emits `macd` before `signal`/`histogram`, and `StochasticIndicator` emits `k` before `d`. Golden regression tests must assert exact outer date-set union, exact per-output-key date sets, exact per-bar output key sets, and exact `BigDecimal.compareTo(...) == 0`.
 - **Slice-Isolated Baselines vs. Full-History DB Indicators**: When exporting a bounded calendar-year OHLCV slice (e.g. 2025) from PostgreSQL, recursive indicators (`EMA`, `RSI`, `MACD`) warm up from bar 0 of the slice and will differ from full-history DB `daily_indicators`/`weekly_indicators` rows. Generate fixture baselines from the slice itself and cross-verify non-recursive rolling indicators (`SMA`, `BB`) against DB rows post-warmup to confirm parity.
 
+## Trade Decision Engine & Checkstyle Hygiene
+- **Pluggable `TradeRule` Engine & On-the-Fly Latest Breakdown**: New daily trade criteria implement `com.alphaflow.engine.decisions.TradeRule` as `@Component` beans auto-wired into `TradeDecisionEvaluator` (Strict Consensus). `daily_trade_decisions` stores only the consensus `TradeAction` enum (no JSONB blob), while `GET /api/tickers/{symbol}/trade-decisions/latest` reuses `TradeDecisionEvaluator` against the aligned indicator tail to compute per-rule breakdowns on-the-fly. Any new persisted analytics table must also be wired into `TickerDataResetService.resetTickerData(...)`.
+- **Google Checkstyle Naming & Javadoc Rules**: Avoid single-letter-prefixed local variables (e.g. `kKey`, `dKey`), consecutive uppercase abbreviations (e.g. `percentKKey`), and colons at the end of a Javadoc's first summary sentence (always terminate the first sentence with a period `.`).
+
+
