@@ -1,6 +1,5 @@
 package com.alphaflow.api.services;
 
-import com.alphaflow.api.dtos.LatestTradeDecisionDto;
 import com.alphaflow.api.dtos.TradeDecisionDto;
 import com.alphaflow.api.dtos.TradeRuleVerdictDto;
 import com.alphaflow.engine.calculators.TradeDecisionCalculator;
@@ -10,7 +9,6 @@ import com.alphaflow.engine.decisions.TradeDecisionContextBuilder;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
 import com.alphaflow.engine.decisions.TradeDecisionIndicatorIds;
 import com.alphaflow.persistence.entities.DailyIndicator;
-import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
@@ -21,7 +19,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
-import java.util.Optional;
 import java.util.TreeMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -52,33 +49,27 @@ public class TradeDecisionService {
     this.tradeDecisionEvaluator = tradeDecisionEvaluator;
   }
 
-  public List<TradeDecisionDto> getTradeDecisions(Ticker ticker, int page, int size) {
+  public List<TradeDecisionDto> getTradeDecisions(
+      Ticker ticker, int page, int size, boolean includeRules) {
     log.debug(
-        "Fetching daily trade decisions for ticker {} (page={}, size={})",
+        "Fetching daily trade decisions for ticker {} (page={}, size={}, includeRules={})",
         ticker.getTickerSymbol(),
         page,
-        size);
+        size,
+        includeRules);
     return dailyTradeDecisionRepository
         .findByTickerOrderByPriceDateDesc(ticker, PageRequest.of(page, size))
         .getContent()
         .stream()
-        .map(decision -> new TradeDecisionDto(decision.getPriceDate(), decision.getDecision()))
+        .map(
+            decision -> {
+              List<TradeRuleVerdictDto> rules =
+                  includeRules
+                      ? evaluateRuleBreakdown(ticker, decision.getPriceDate())
+                      : List.of();
+              return new TradeDecisionDto(decision.getPriceDate(), decision.getDecision(), rules);
+            })
         .toList();
-  }
-
-  public Optional<LatestTradeDecisionDto> getLatestTradeDecision(Ticker ticker) {
-    Optional<DailyTradeDecision> latestOpt =
-        dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker);
-    if (latestOpt.isPresent()) {
-      DailyTradeDecision latest = latestOpt.get();
-      LocalDate decisionDate = latest.getPriceDate();
-      List<TradeRuleVerdictDto> ruleVerdicts = evaluateRuleBreakdown(ticker, decisionDate);
-      return Optional.of(
-          new LatestTradeDecisionDto(decisionDate, latest.getDecision(), ruleVerdicts));
-    } else {
-      log.debug("No trade decisions persisted yet for ticker {}", ticker.getTickerSymbol());
-      return Optional.empty();
-    }
   }
 
   private List<TradeRuleVerdictDto> evaluateRuleBreakdown(Ticker ticker, LocalDate decisionDate) {
@@ -121,15 +112,17 @@ public class TradeDecisionService {
 
     return tradeDecisionEvaluator
         .evaluate(context)
-        .map(evaluation ->
-            evaluation.ruleResults().stream()
-                .map(ruleResult ->
-                    new TradeRuleVerdictDto(
-                        ruleResult.ruleName(),
-                        ruleResult.action(),
-                        ruleResult.condition(),
-                        ruleResult.values()))
-                .toList())
+        .map(
+            evaluation ->
+                evaluation.ruleResults().stream()
+                    .map(
+                        ruleResult ->
+                            new TradeRuleVerdictDto(
+                                ruleResult.ruleName(),
+                                ruleResult.action(),
+                                ruleResult.condition(),
+                                ruleResult.values()))
+                    .toList())
         .orElse(List.of());
   }
 }

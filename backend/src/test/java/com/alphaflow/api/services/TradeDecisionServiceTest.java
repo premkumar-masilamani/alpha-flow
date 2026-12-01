@@ -8,7 +8,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.alphaflow.api.dtos.LatestTradeDecisionDto;
 import com.alphaflow.api.dtos.TradeDecisionDto;
 import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
@@ -95,7 +94,7 @@ class TradeDecisionServiceTest {
   }
 
   @Test
-  void testGetTradeDecisionsMapsPaginatedResults() {
+  void testGetTradeDecisionsWithoutRulesReturnsEmptyRuleList() {
     LocalDate date = LocalDate.of(2026, 11, 27);
     DailyTradeDecision entity =
         DailyTradeDecision.builder()
@@ -108,14 +107,15 @@ class TradeDecisionServiceTest {
             ticker, PageRequest.of(0, 10)))
         .thenReturn(new PageImpl<>(List.of(entity)));
 
-    List<TradeDecisionDto> result = service.getTradeDecisions(ticker, 0, 10);
+    List<TradeDecisionDto> result = service.getTradeDecisions(ticker, 0, 10, false);
     assertEquals(1, result.size());
     assertEquals(date, result.getFirst().date());
     assertEquals(TradeAction.BUY, result.getFirst().decision());
+    assertTrue(result.getFirst().rules().isEmpty());
   }
 
   @Test
-  void testGetLatestTradeDecisionReturnsBreakdownWhenPresent() {
+  void testGetTradeDecisionsWithRulesReturnsEvaluatedBreakdown() {
     LocalDate date = LocalDate.of(2026, 11, 27);
     DailyTradeDecision entity =
         DailyTradeDecision.builder()
@@ -124,8 +124,9 @@ class TradeDecisionServiceTest {
             .decision(TradeAction.HOLD)
             .build();
 
-    when(dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker))
-        .thenReturn(Optional.of(entity));
+    when(dailyTradeDecisionRepository.findByTickerOrderByPriceDateDesc(
+            ticker, PageRequest.of(0, 1)))
+        .thenReturn(new PageImpl<>(List.of(entity)));
 
     DailyIndicator stochIndicator =
         DailyIndicator.builder()
@@ -166,20 +167,12 @@ class TradeDecisionServiceTest {
         .thenReturn(
             Optional.of(new TradeDecisionEvaluation(TradeAction.HOLD, List.of(ruleResult))));
 
-    Optional<LatestTradeDecisionDto> result = service.getLatestTradeDecision(ticker);
-    assertTrue(result.isPresent());
-    assertEquals(date, result.get().date());
-    assertEquals(TradeAction.HOLD, result.get().decision());
-    assertEquals(1, result.get().rules().size());
-    assertEquals(WeeklyMacdTradeRule.RULE_NAME, result.get().rules().getFirst().ruleName());
-    assertEquals(BigDecimal.ONE, result.get().rules().getFirst().values().get("macd"));
-  }
-
-  @Test
-  void testGetLatestTradeDecisionReturnsEmptyWhenNonePersisted() {
-    when(dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker))
-        .thenReturn(Optional.empty());
-
-    assertTrue(service.getLatestTradeDecision(ticker).isEmpty());
+    List<TradeDecisionDto> result = service.getTradeDecisions(ticker, 0, 1, true);
+    assertEquals(1, result.size());
+    assertEquals(date, result.getFirst().date());
+    assertEquals(TradeAction.HOLD, result.getFirst().decision());
+    assertEquals(1, result.getFirst().rules().size());
+    assertEquals(WeeklyMacdTradeRule.RULE_NAME, result.getFirst().rules().getFirst().ruleName());
+    assertEquals(BigDecimal.ONE, result.getFirst().rules().getFirst().values().get("macd"));
   }
 }

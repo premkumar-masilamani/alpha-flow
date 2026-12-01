@@ -53,8 +53,6 @@ public interface DailyTradeDecisionRepository extends JpaRepository<DailyTradeDe
 
   Page<DailyTradeDecision> findByTickerOrderByPriceDateDesc(Ticker ticker, Pageable pageable);
 
-  Optional<DailyTradeDecision> findTopByTickerOrderByPriceDateDesc(Ticker ticker);
-
   @Modifying
   @Query("DELETE FROM DailyTradeDecision dtd WHERE dtd.ticker = :ticker")
   void deleteByTicker(@Param("ticker") Ticker ticker);

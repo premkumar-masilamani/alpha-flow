@@ -3,16 +3,12 @@ package com.alphaflow.api.controllers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.TickerDto;
-import com.alphaflow.api.services.TickerDataResetService;
 import com.alphaflow.api.services.TickerService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 class TickerControllerTest {
 
@@ -20,7 +16,6 @@ class TickerControllerTest {
   void testGetAllTickers() {
 
     TickerService service = mock(TickerService.class);
-    TickerDataResetService resetService = mock(TickerDataResetService.class);
 
     TickerDto dto =
         new TickerDto(
@@ -33,7 +28,7 @@ class TickerControllerTest {
 
     when(service.getAllTickers()).thenReturn(List.of(dto));
 
-    TickerController controller = new TickerController(service, resetService);
+    TickerController controller = new TickerController(service);
 
     List<TickerDto> res = controller.getAllTickers();
 
@@ -49,7 +44,6 @@ class TickerControllerTest {
   void testGetTickerBySymbol() {
 
     TickerService service = mock(TickerService.class);
-    TickerDataResetService resetService = mock(TickerDataResetService.class);
 
     TickerDto dto =
         new TickerDto(
@@ -62,7 +56,7 @@ class TickerControllerTest {
 
     when(service.getTickerBySymbol("^NSEI")).thenReturn(dto);
 
-    TickerController controller = new TickerController(service, resetService);
+    TickerController controller = new TickerController(service);
 
     TickerDto res = controller.getTickerBySymbol("^NSEI");
 
@@ -71,18 +65,5 @@ class TickerControllerTest {
     assertEquals("NIFTY 50", res.tickerName());
     assertEquals(com.alphaflow.persistence.enums.TickerType.INDEX, res.tickerType());
     assertEquals(com.alphaflow.persistence.enums.Country.IN, res.country());
-  }
-
-  @Test
-  void testDeleteTickerData() {
-    TickerService service = mock(TickerService.class);
-    TickerDataResetService resetService = mock(TickerDataResetService.class);
-
-    TickerController controller = new TickerController(service, resetService);
-
-    ResponseEntity<Void> res = controller.deleteTickerData("AAPL");
-
-    assertEquals(HttpStatus.OK, res.getStatusCode());
-    verify(resetService).resetTickerData("AAPL");
   }
 }

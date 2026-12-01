@@ -32,8 +32,8 @@ public class PriceController {
     this.tickerService = tickerService;
   }
 
-  @GetMapping("/tickers/{symbol}/data")
-  public List<OhlcvDto> getPriceDataForTicker(
+  @GetMapping("/tickers/{symbol}/prices")
+  public List<OhlcvDto> getPricesForTicker(
       @PathVariable String symbol,
       @RequestParam Timeframe timeframe,
       @RequestParam(defaultValue = "0") int page,
@@ -41,7 +41,7 @@ public class PriceController {
 
     int finalSize = Math.clamp(size, 1, 1000);
     log.info(
-        "Request to get {} data for ticker: {}, page: {}, size: {}",
+        "Request to get {} prices for ticker: {}, page: {}, size: {}",
         timeframe,
         symbol,
         page,

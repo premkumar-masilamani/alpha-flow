@@ -1,13 +1,11 @@
 package com.alphaflow.api.controllers;
 
-import com.alphaflow.api.dtos.LatestTradeDecisionDto;
 import com.alphaflow.api.dtos.TradeDecisionDto;
 import com.alphaflow.api.services.TickerService;
 import com.alphaflow.api.services.TradeDecisionService;
 import com.alphaflow.persistence.entities.Ticker;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,25 +33,16 @@ public class TradeDecisionController {
   public List<TradeDecisionDto> getTradeDecisions(
       @PathVariable String symbol,
       @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "250") int size) {
+      @RequestParam(defaultValue = "250") int size,
+      @RequestParam(defaultValue = "false") boolean includeRules) {
     int finalSize = Math.clamp(size, MIN_PAGE_SIZE, MAX_PAGE_SIZE);
     Ticker ticker = tickerService.getTicker(symbol);
     log.info(
-        "Request to get daily trade decisions for {} (page={}, size={})",
+        "Request to get daily trade decisions for {} (page={}, size={}, includeRules={})",
         ticker.getTickerSymbol(),
         page,
-        finalSize);
-    return tradeDecisionService.getTradeDecisions(ticker, page, finalSize);
-  }
-
-  @GetMapping("/tickers/{symbol}/trade-decisions/latest")
-  public ResponseEntity<LatestTradeDecisionDto> getLatestTradeDecision(
-      @PathVariable String symbol) {
-    Ticker ticker = tickerService.getTicker(symbol);
-    log.info("Request to get latest trade decision for {}", ticker.getTickerSymbol());
-    return tradeDecisionService
-        .getLatestTradeDecision(ticker)
-        .map(ResponseEntity::ok)
-        .orElseGet(() -> ResponseEntity.noContent().build());
+        finalSize,
+        includeRules);
+    return tradeDecisionService.getTradeDecisions(ticker, page, finalSize, includeRules);
   }
 }

@@ -69,7 +69,7 @@ describe('API Service Layer Tests', () => {
 
             await getCandleData('BTC-USD', 'WEEKLY', 0);
             expect(mockedAxios.get).toHaveBeenCalledWith(
-                expect.stringContaining('/tickers/BTC-USD/data'),
+                expect.stringContaining('/tickers/BTC-USD/prices'),
                 expect.objectContaining({ params: expect.objectContaining({ timeframe: 'weekly' }) })
             );
         });
@@ -125,7 +125,7 @@ describe('API Service Layer Tests', () => {
             // Let's mock the axios responses in order or by URL.
             mockedAxios.get.mockImplementation((url, config: unknown) => {
                 const params = (config as { params?: { timeframe?: string } })?.params;
-                if (url.includes('/data')) return Promise.resolve({ data: mockCandles });
+                if (url.includes('/prices')) return Promise.resolve({ data: mockCandles });
                 if (url.includes('/indicators') && params?.timeframe === 'daily') return Promise.resolve({ data: mockDaily });
                 if (url.includes('/indicators') && params?.timeframe === 'weekly') return Promise.resolve({ data: mockWeekly });
                 return Promise.resolve({ data: [] });
@@ -277,10 +277,14 @@ describe('API Service Layer Tests', () => {
                 ],
             };
             invalidateTradeDecisionCache('TD_CACHE');
-            mockedAxios.get.mockResolvedValueOnce({ status: 200, data: payload });
+            mockedAxios.get.mockResolvedValueOnce({ status: 200, data: [payload] });
 
             const first = await getLatestTradeDecision('TD_CACHE');
             expect(first).toEqual(payload);
+            expect(mockedAxios.get).toHaveBeenCalledWith(
+                expect.stringContaining('/tickers/TD_CACHE/trade-decisions'),
+                { params: { page: 0, size: 1, includeRules: true } }
+            );
             const second = await getLatestTradeDecision('TD_CACHE');
             expect(second).toEqual(payload);
             expect(mockedAxios.get).toHaveBeenCalledTimes(1);
@@ -288,21 +292,21 @@ describe('API Service Layer Tests', () => {
             mockedAxios.delete.mockResolvedValueOnce({ status: 200 });
             await deleteTickerData('TD_CACHE');
 
-            mockedAxios.get.mockResolvedValueOnce({ status: 204, data: '' });
+            mockedAxios.get.mockResolvedValueOnce({ status: 200, data: [] });
             const afterReset = await getLatestTradeDecision('TD_CACHE');
             expect(afterReset).toBeNull();
             expect(mockedAxios.get).toHaveBeenCalledTimes(2);
         });
 
         it('should fetch paginated trade decisions history', async () => {
-            const history = [{ date: '2026-11-28', decision: 'HOLD' }];
+            const history = [{ date: '2026-11-28', decision: 'HOLD', rules: [] }];
             mockedAxios.get.mockResolvedValueOnce({ data: history });
 
             const result = await getTradeDecisions('AAPL', 0, 50);
             expect(result).toEqual(history);
             expect(mockedAxios.get).toHaveBeenCalledWith(
                 expect.stringContaining('/tickers/AAPL/trade-decisions'),
-                { params: { page: 0, size: 50 } }
+                { params: { page: 0, size: 50, includeRules: false } }
             );
         });
     });

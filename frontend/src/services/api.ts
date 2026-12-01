@@ -70,7 +70,7 @@ export const getCandleData = async (
         return cached.data;
     }
 
-    const url = `${API_BASE_URL}/tickers/${symbol}/data`;
+    const url = `${API_BASE_URL}/tickers/${symbol}/prices`;
     const params: Record<string, string | number> = { timeframe: timeframe.toLowerCase(), page, size };
     const response = await axios.get(url, { params });
     candleDataCache.set(cacheKey, {data: response.data, timestamp: now});
@@ -320,11 +320,13 @@ export const getLatestTradeDecision = async (
         return cached.data;
     }
 
-    const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions/latest`;
-    const response = await axios.get<LatestTradeDecision | string>(url);
-    const data = response.status === 204 || !response.data || typeof response.data === 'string'
-        ? null
-        : response.data;
+    const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
+    const response = await axios.get<LatestTradeDecision[]>(url, {
+        params: { page: 0, size: 1, includeRules: true },
+    });
+    const data = Array.isArray(response.data) && response.data.length > 0
+        ? response.data[0]
+        : null;
     latestTradeDecisionCache.set(symbol, { data, timestamp: now });
 
     while (latestTradeDecisionCache.size > MAX_CACHE_ENTRIES) {
@@ -339,10 +341,13 @@ export const getLatestTradeDecision = async (
 export const getTradeDecisions = async (
     symbol: string,
     page: number = 0,
-    size: number = CHART_WINDOW
+    size: number = CHART_WINDOW,
+    includeRules: boolean = false
 ): Promise<TradeDecisionPoint[]> => {
     const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
-    const response = await axios.get<TradeDecisionPoint[]>(url, { params: { page, size } });
+    const response = await axios.get<TradeDecisionPoint[]>(url, {
+        params: { page, size, includeRules },
+    });
     return response.data;
 };
 

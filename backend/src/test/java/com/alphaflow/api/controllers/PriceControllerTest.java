@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class PriceControllerTest {
 
   @Test
-  void testGetPriceDataForTicker() {
+  void testGetPricesForTicker() {
     DailyPriceService dailyPriceService = mock(DailyPriceService.class);
     WeeklyPriceService weeklyPriceService = mock(WeeklyPriceService.class);
     TickerService tickerService = mock(TickerService.class);
@@ -48,29 +48,29 @@ class PriceControllerTest {
         new PriceController(dailyPriceService, weeklyPriceService, tickerService);
 
     // DAILY
-    List<OhlcvDto> dailyRes = controller.getPriceDataForTicker("AAPL", Timeframe.DAILY, 0, 250);
+    List<OhlcvDto> dailyRes = controller.getPricesForTicker("AAPL", Timeframe.DAILY, 0, 250);
     assertEquals(1, dailyRes.size());
     assertEquals(date, dailyRes.getFirst().priceDate());
 
     // WEEKLY
-    List<OhlcvDto> weeklyRes = controller.getPriceDataForTicker("AAPL", Timeframe.WEEKLY, 0, 250);
+    List<OhlcvDto> weeklyRes = controller.getPricesForTicker("AAPL", Timeframe.WEEKLY, 0, 250);
     assertEquals(1, weeklyRes.size());
 
     // Unsupported timeframe
     assertThrows(
         IllegalArgumentException.class,
-        () -> controller.getPriceDataForTicker("AAPL", null, 0, 250));
+        () -> controller.getPricesForTicker("AAPL", null, 0, 250));
 
     // Unknown ticker
     when(tickerService.getTicker("UNKNOWN"))
         .thenThrow(new ResourceNotFoundException("Ticker not found: UNKNOWN"));
     assertThrows(
         ResourceNotFoundException.class,
-        () -> controller.getPriceDataForTicker("UNKNOWN", Timeframe.WEEKLY, 0, 250));
+        () -> controller.getPricesForTicker("UNKNOWN", Timeframe.WEEKLY, 0, 250));
   }
 
   @Test
-  void testGetPriceDataForTickerSizeClamping() {
+  void testGetPricesForTickerSizeClamping() {
     DailyPriceService dailyPriceService = mock(DailyPriceService.class);
     WeeklyPriceService weeklyPriceService = mock(WeeklyPriceService.class);
     TickerService tickerService = mock(TickerService.class);
@@ -84,15 +84,15 @@ class PriceControllerTest {
     PriceController controller =
         new PriceController(dailyPriceService, weeklyPriceService, tickerService);
 
-    List<OhlcvDto> clampedMax = controller.getPriceDataForTicker("AAPL", Timeframe.DAILY, 0, 5000);
+    List<OhlcvDto> clampedMax = controller.getPricesForTicker("AAPL", Timeframe.DAILY, 0, 5000);
     assertEquals(0, clampedMax.size());
 
-    List<OhlcvDto> clampedMin = controller.getPriceDataForTicker("AAPL", Timeframe.DAILY, 0, -10);
+    List<OhlcvDto> clampedMin = controller.getPricesForTicker("AAPL", Timeframe.DAILY, 0, -10);
     assertEquals(0, clampedMin.size());
   }
 
   @Test
-  void testGetPriceDataForNseiAndUnsupported15mTimeframe() {
+  void testGetPricesForNseiAndUnsupported15mTimeframe() {
     DailyPriceService dailyPriceService = mock(DailyPriceService.class);
     WeeklyPriceService weeklyPriceService = mock(WeeklyPriceService.class);
     TickerService tickerService = mock(TickerService.class);
@@ -115,7 +115,7 @@ class PriceControllerTest {
     PriceController controller =
         new PriceController(dailyPriceService, weeklyPriceService, tickerService);
 
-    List<OhlcvDto> result = controller.getPriceDataForTicker("^NSEI", Timeframe.DAILY, 0, 250);
+    List<OhlcvDto> result = controller.getPricesForTicker("^NSEI", Timeframe.DAILY, 0, 250);
     assertEquals(1, result.size());
     assertEquals(new BigDecimal("25000.00"), result.getFirst().priceOpen());
 
