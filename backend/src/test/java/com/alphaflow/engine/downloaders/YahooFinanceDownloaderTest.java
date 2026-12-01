@@ -48,7 +48,7 @@ class YahooFinanceDownloaderTest {
     server = HttpServer.create(new InetSocketAddress(0), 0);
     byte[] validJson;
     try (InputStream in =
-        YahooFinanceDownloaderTest.class.getResourceAsStream("/yahoo_response.json")) {
+        YahooFinanceDownloaderTest.class.getResourceAsStream("/yahoo/yahoo_response.json")) {
       validJson = (in != null) ? in.readAllBytes() : new byte[0];
     }
 
