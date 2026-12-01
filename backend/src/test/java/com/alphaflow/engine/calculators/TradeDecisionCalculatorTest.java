@@ -13,9 +13,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCondition;
+import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
 import com.alphaflow.engine.decisions.TradeDecisionContext;
-import com.alphaflow.engine.decisions.TradeDecisionContextBuilder;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
 import com.alphaflow.engine.decisions.TradeDecisionIndicatorIds;
@@ -26,6 +27,7 @@ import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
+import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
@@ -77,21 +79,46 @@ class TradeDecisionCalculatorTest {
             .indicatorDefinitionId(10L)
             .indicatorType(IndicatorType.MACD)
             .source(PriceSource.CLOSE)
-            .params(TradeDecisionContextBuilder.MACD_PARAMS)
+            .params(
+                Map.of(
+                    IndicatorParamKey.FAST.getValue(),
+                    12,
+                    IndicatorParamKey.SLOW.getValue(),
+                    26,
+                    IndicatorParamKey.SIGNAL.getValue(),
+                    9))
             .build();
     stochDef =
         IndicatorDefinition.builder()
             .indicatorDefinitionId(20L)
             .indicatorType(IndicatorType.STOCHASTIC)
             .source(PriceSource.CLOSE)
-            .params(Map.of("k", 14, "kSmooth", 3, "dSmooth", 3, "upperBand", 80, "lowerBand", 20))
+            .params(
+                Map.of(
+                    IndicatorParamKey.K.getValue(),
+                    14,
+                    IndicatorParamKey.K_SMOOTH.getValue(),
+                    3,
+                    IndicatorParamKey.D_SMOOTH.getValue(),
+                    3,
+                    IndicatorParamKey.UPPER_BAND.getValue(),
+                    80,
+                    IndicatorParamKey.LOWER_BAND.getValue(),
+                    20))
             .build();
     rsiDef =
         IndicatorDefinition.builder()
             .indicatorDefinitionId(30L)
             .indicatorType(IndicatorType.RSI)
             .source(PriceSource.CLOSE)
-            .params(Map.of("period", 14, "upperBand", 70, "lowerBand", 30))
+            .params(
+                Map.of(
+                    IndicatorParamKey.PERIOD.getValue(),
+                    14,
+                    IndicatorParamKey.UPPER_BAND.getValue(),
+                    70,
+                    IndicatorParamKey.LOWER_BAND.getValue(),
+                    30))
             .build();
 
     when(indicatorDefinitions.getDefinitions()).thenReturn(List.of(macdDef, stochDef, rsiDef));
@@ -169,8 +196,12 @@ class TradeDecisionCalculatorTest {
                 TradeRuleResult.signal(
                     WeeklyMacdTradeRule.RULE_NAME,
                     TradeAction.BUY,
-                    WeeklyMacdTradeRule.CONDITION_UPTICK,
-                    Map.of("macd", BigDecimal.ONE, "signal", BigDecimal.ZERO));
+                    TradeRuleCondition.UPTICK,
+                    Map.of(
+                        TradeRuleValueKey.MACD.getValue(),
+                        BigDecimal.ONE,
+                        TradeRuleValueKey.SIGNAL.getValue(),
+                        BigDecimal.ZERO));
             return Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of(macdResult)));
           }
           return Optional.empty();

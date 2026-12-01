@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCondition;
+import com.alphaflow.common.enums.TradeRuleValueKey;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,17 +34,17 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("50"), bar("55")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(DailyRsiTradeRule.CONDITION_UPTICK, result.condition());
-    assertEquals(new BigDecimal("55"), result.values().get("rsi"));
-    assertEquals(new BigDecimal("50"), result.values().get("prevRsi"));
+    assertEquals(TradeRuleCondition.UPTICK.name(), result.condition());
+    assertEquals(new BigDecimal("55"), result.values().get(TradeRuleValueKey.RSI.getValue()));
+    assertEquals(new BigDecimal("50"), result.values().get(TradeRuleValueKey.PREV_RSI.getValue()));
   }
 
   @Test
-  void testUptickAtOrAboveUpperBandIsFiltered() {
+  void testUptickAtOrAboveUpperBandReturnsOverbought() {
     TradeRuleResult result = rule.evaluate(contextWith(bar("68"), bar("70")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(DailyRsiTradeRule.CONDITION_OVERBOUGHT_FILTERED, result.condition());
+    assertEquals(TradeRuleCondition.OVERBOUGHT.name(), result.condition());
   }
 
   @Test
@@ -49,15 +52,15 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("55"), bar("50")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(DailyRsiTradeRule.CONDITION_DOWNTICK, result.condition());
+    assertEquals(TradeRuleCondition.DOWNTICK.name(), result.condition());
   }
 
   @Test
-  void testDowntickAtOrBelowLowerBandIsFiltered() {
+  void testDowntickAtOrBelowLowerBandReturnsOversold() {
     TradeRuleResult result = rule.evaluate(contextWith(bar("32"), bar("30")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(DailyRsiTradeRule.CONDITION_OVERSOLD_FILTERED, result.condition());
+    assertEquals(TradeRuleCondition.OVERSOLD.name(), result.condition());
   }
 
   @Test
@@ -65,7 +68,7 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("50"), bar("50")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(DailyRsiTradeRule.CONDITION_FLAT, result.condition());
+    assertEquals(TradeRuleCondition.FLAT.name(), result.condition());
   }
 
   @Test
@@ -100,6 +103,6 @@ class DailyRsiTradeRuleTest {
   }
 
   private Map<String, BigDecimal> bar(String value) {
-    return Map.of("value", new BigDecimal(value));
+    return Map.of(IndicatorValueKey.VALUE.getValue(), new BigDecimal(value));
   }
 }

@@ -1,6 +1,8 @@
 package com.alphaflow.engine.decisions;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCondition;
+import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.util.List;
@@ -9,7 +11,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Evaluates Daily Stochastic (14, 3, 3) crossovers with Avoid-Extremes band filtering.
+ * Evaluates Daily Stochastic crossovers with Avoid-Extremes band filtering.
  *
  * <ul>
  *   <li><b>BUY:</b> Positive Crossover ({@code %K} crosses above {@code %D}) when {@code %K <
@@ -25,12 +27,6 @@ public class DailyStochasticTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "DAILY_STOCHASTIC";
   public static final int REQUIRED_BARS = 2;
-
-  public static final String CONDITION_POSITIVE_CROSSOVER = "POSITIVE_CROSSOVER";
-  public static final String CONDITION_NEGATIVE_CROSSOVER = "NEGATIVE_CROSSOVER";
-  public static final String CONDITION_OVERBOUGHT_FILTERED = "OVERBOUGHT_FILTERED";
-  public static final String CONDITION_OVERSOLD_FILTERED = "OVERSOLD_FILTERED";
-  public static final String CONDITION_NO_CROSSOVER = "NO_CROSSOVER";
 
   @Override
   public String getRuleName() {
@@ -78,29 +74,30 @@ public class DailyStochasticTradeRule implements TradeRule {
       BigDecimal lowerBand) {
     Map<String, BigDecimal> values =
         Map.of(
-            "k", currentK,
-            "d", currentD,
-            "prevK", previousK,
-            "prevD", previousD);
+            TradeRuleValueKey.K.getValue(), currentK,
+            TradeRuleValueKey.D.getValue(), currentD,
+            TradeRuleValueKey.PREV_K.getValue(), previousK,
+            TradeRuleValueKey.PREV_D.getValue(), previousD);
 
     if (previousK.compareTo(previousD) <= 0 && currentK.compareTo(currentD) > 0) {
       if (currentK.compareTo(upperBand) < 0) {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.BUY, CONDITION_POSITIVE_CROSSOVER, values);
+            RULE_NAME, TradeAction.BUY, TradeRuleCondition.POSITIVE_CROSSOVER, values);
       } else {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.HOLD, CONDITION_OVERBOUGHT_FILTERED, values);
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.OVERBOUGHT, values);
       }
     } else if (previousK.compareTo(previousD) >= 0 && currentK.compareTo(currentD) < 0) {
       if (currentK.compareTo(lowerBand) > 0) {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.SELL, CONDITION_NEGATIVE_CROSSOVER, values);
+            RULE_NAME, TradeAction.SELL, TradeRuleCondition.NEGATIVE_CROSSOVER, values);
       } else {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.HOLD, CONDITION_OVERSOLD_FILTERED, values);
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.OVERSOLD, values);
       }
     } else {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_NO_CROSSOVER, values);
+      return TradeRuleResult.signal(
+          RULE_NAME, TradeAction.HOLD, TradeRuleCondition.NO_CROSSOVER, values);
     }
   }
 }

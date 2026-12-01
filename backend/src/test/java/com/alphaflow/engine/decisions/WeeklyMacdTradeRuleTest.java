@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCondition;
+import com.alphaflow.common.enums.TradeRuleValueKey;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,11 +31,13 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(WeeklyMacdTradeRule.CONDITION_POSITIVE_CROSSOVER, result.condition());
-    assertEquals(new BigDecimal("1.5"), result.values().get("macd"));
-    assertEquals(new BigDecimal("1.3"), result.values().get("signal"));
-    assertEquals(new BigDecimal("1.2"), result.values().get("prevMacd"));
-    assertEquals(new BigDecimal("1.2"), result.values().get("prevSignal"));
+    assertEquals(TradeRuleCondition.POSITIVE_CROSSOVER.name(), result.condition());
+    assertEquals(new BigDecimal("1.5"), result.values().get(TradeRuleValueKey.MACD.getValue()));
+    assertEquals(new BigDecimal("1.3"), result.values().get(TradeRuleValueKey.SIGNAL.getValue()));
+    assertEquals(
+        new BigDecimal("1.2"), result.values().get(TradeRuleValueKey.PREV_MACD.getValue()));
+    assertEquals(
+        new BigDecimal("1.2"), result.values().get(TradeRuleValueKey.PREV_SIGNAL.getValue()));
   }
 
   @Test
@@ -42,7 +47,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(WeeklyMacdTradeRule.CONDITION_NEGATIVE_CROSSOVER, result.condition());
+    assertEquals(TradeRuleCondition.NEGATIVE_CROSSOVER.name(), result.condition());
   }
 
   @Test
@@ -52,7 +57,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(WeeklyMacdTradeRule.CONDITION_UPTICK, result.condition());
+    assertEquals(TradeRuleCondition.UPTICK.name(), result.condition());
   }
 
   @Test
@@ -62,7 +67,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(WeeklyMacdTradeRule.CONDITION_DOWNTICK, result.condition());
+    assertEquals(TradeRuleCondition.DOWNTICK.name(), result.condition());
   }
 
   @Test
@@ -72,7 +77,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(WeeklyMacdTradeRule.CONDITION_FLAT_AFTER_DOWN, result.condition());
+    assertEquals(TradeRuleCondition.FLAT_AFTER_DOWN.name(), result.condition());
   }
 
   @Test
@@ -82,7 +87,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(WeeklyMacdTradeRule.CONDITION_FLAT_AFTER_UP, result.condition());
+    assertEquals(TradeRuleCondition.FLAT_AFTER_UP.name(), result.condition());
   }
 
   @Test
@@ -92,7 +97,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(WeeklyMacdTradeRule.CONDITION_FLAT, result.condition());
+    assertEquals(TradeRuleCondition.FLAT.name(), result.condition());
   }
 
   @Test
@@ -109,25 +114,22 @@ class WeeklyMacdTradeRuleTest {
             new BigDecimal("30"));
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
+    String signalKey = IndicatorValueKey.SIGNAL.getValue();
     assertFalse(
-        rule.evaluate(
-                contextWith(Map.of("signal", BigDecimal.ONE), bar("1.0", "1.0"), bar("1.2", "1.0")))
+        rule.evaluate(contextWith(Map.of(signalKey, BigDecimal.ONE), bar("1.0", "1.0"), bar("1.2", "1.0")))
             .sufficientData());
     assertFalse(
-        rule.evaluate(
-                contextWith(bar("1.0", "1.0"), Map.of("signal", BigDecimal.ONE), bar("1.2", "1.0")))
+        rule.evaluate(contextWith(bar("1.0", "1.0"), Map.of(signalKey, BigDecimal.ONE), bar("1.2", "1.0")))
             .sufficientData());
     assertFalse(
-        rule.evaluate(
-                contextWith(bar("1.0", "1.0"), bar("1.2", "1.0"), Map.of("signal", BigDecimal.ONE)))
+        rule.evaluate(contextWith(bar("1.0", "1.0"), bar("1.2", "1.0"), Map.of(signalKey, BigDecimal.ONE)))
+            .sufficientData());
+    String macdKey = IndicatorValueKey.MACD.getValue();
+    assertFalse(
+        rule.evaluate(contextWith(bar("1.0", "1.0"), Map.of(macdKey, BigDecimal.ONE), bar("1.2", "1.0")))
             .sufficientData());
     assertFalse(
-        rule.evaluate(
-                contextWith(bar("1.0", "1.0"), Map.of("macd", BigDecimal.ONE), bar("1.2", "1.0")))
-            .sufficientData());
-    assertFalse(
-        rule.evaluate(
-                contextWith(bar("1.0", "1.0"), bar("1.2", "1.0"), Map.of("macd", BigDecimal.ONE)))
+        rule.evaluate(contextWith(bar("1.0", "1.0"), bar("1.2", "1.0"), Map.of(macdKey, BigDecimal.ONE)))
             .sufficientData());
   }
 
@@ -147,6 +149,10 @@ class WeeklyMacdTradeRuleTest {
   }
 
   private Map<String, BigDecimal> bar(String macd, String signal) {
-    return Map.of("macd", new BigDecimal(macd), "signal", new BigDecimal(signal));
+    return Map.of(
+        IndicatorValueKey.MACD.getValue(),
+        new BigDecimal(macd),
+        IndicatorValueKey.SIGNAL.getValue(),
+        new BigDecimal(signal));
   }
 }

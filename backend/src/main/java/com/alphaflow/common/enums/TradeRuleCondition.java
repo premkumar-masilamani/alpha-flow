@@ -1,0 +1,15 @@
+package com.alphaflow.common.enums;
+
+public enum TradeRuleCondition {
+  POSITIVE_CROSSOVER,
+  NEGATIVE_CROSSOVER,
+  UPTICK,
+  DOWNTICK,
+  FLAT_AFTER_DOWN,
+  FLAT_AFTER_UP,
+  FLAT,
+  OVERBOUGHT,
+  OVERSOLD,
+  NO_CROSSOVER,
+  INSUFFICIENT_DATA
+}

@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCondition;
+import com.alphaflow.common.enums.TradeRuleValueKey;
+import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,19 +34,19 @@ class DailyStochasticTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("40", "45"), bar("50", "46")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(DailyStochasticTradeRule.CONDITION_POSITIVE_CROSSOVER, result.condition());
-    assertEquals(new BigDecimal("50"), result.values().get("k"));
-    assertEquals(new BigDecimal("46"), result.values().get("d"));
-    assertEquals(new BigDecimal("40"), result.values().get("prevK"));
-    assertEquals(new BigDecimal("45"), result.values().get("prevD"));
+    assertEquals(TradeRuleCondition.POSITIVE_CROSSOVER.name(), result.condition());
+    assertEquals(new BigDecimal("50"), result.values().get(TradeRuleValueKey.K.getValue()));
+    assertEquals(new BigDecimal("46"), result.values().get(TradeRuleValueKey.D.getValue()));
+    assertEquals(new BigDecimal("40"), result.values().get(TradeRuleValueKey.PREV_K.getValue()));
+    assertEquals(new BigDecimal("45"), result.values().get(TradeRuleValueKey.PREV_D.getValue()));
   }
 
   @Test
-  void testPositiveCrossoverAtOrAboveUpperBandIsFiltered() {
+  void testPositiveCrossoverAtOrAboveUpperBandReturnsOverbought() {
     TradeRuleResult result = rule.evaluate(contextWith(bar("79", "79"), bar("80", "79")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(DailyStochasticTradeRule.CONDITION_OVERBOUGHT_FILTERED, result.condition());
+    assertEquals(TradeRuleCondition.OVERBOUGHT.name(), result.condition());
   }
 
   @Test
@@ -51,26 +54,26 @@ class DailyStochasticTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("60", "55"), bar("50", "54")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(DailyStochasticTradeRule.CONDITION_NEGATIVE_CROSSOVER, result.condition());
+    assertEquals(TradeRuleCondition.NEGATIVE_CROSSOVER.name(), result.condition());
   }
 
   @Test
-  void testNegativeCrossoverAtOrBelowLowerBandIsFiltered() {
+  void testNegativeCrossoverAtOrBelowLowerBandReturnsOversold() {
     TradeRuleResult result = rule.evaluate(contextWith(bar("21", "21"), bar("20", "21")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(DailyStochasticTradeRule.CONDITION_OVERSOLD_FILTERED, result.condition());
+    assertEquals(TradeRuleCondition.OVERSOLD.name(), result.condition());
   }
 
   @Test
   void testNoCrossoverReturnsHold() {
     TradeRuleResult stillAbove = rule.evaluate(contextWith(bar("55", "45"), bar("60", "50")));
     assertEquals(TradeAction.HOLD, stillAbove.action());
-    assertEquals(DailyStochasticTradeRule.CONDITION_NO_CROSSOVER, stillAbove.condition());
+    assertEquals(TradeRuleCondition.NO_CROSSOVER.name(), stillAbove.condition());
 
     TradeRuleResult stillBelow = rule.evaluate(contextWith(bar("40", "50"), bar("42", "48")));
     assertEquals(TradeAction.HOLD, stillBelow.action());
-    assertEquals(DailyStochasticTradeRule.CONDITION_NO_CROSSOVER, stillBelow.condition());
+    assertEquals(TradeRuleCondition.NO_CROSSOVER.name(), stillBelow.condition());
   }
 
   @Test
@@ -87,14 +90,20 @@ class DailyStochasticTradeRuleTest {
             RSI_LOWER);
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
+    String fastKey = IndicatorValueKey.K.getValue();
+    String slowKey = IndicatorValueKey.D.getValue();
     assertFalse(
-        rule.evaluate(contextWith(Map.of("k", BigDecimal.TEN), bar("50", "45"))).sufficientData());
+        rule.evaluate(contextWith(Map.of(fastKey, BigDecimal.TEN), bar("50", "45")))
+            .sufficientData());
     assertFalse(
-        rule.evaluate(contextWith(Map.of("d", BigDecimal.TEN), bar("50", "45"))).sufficientData());
+        rule.evaluate(contextWith(Map.of(slowKey, BigDecimal.TEN), bar("50", "45")))
+            .sufficientData());
     assertFalse(
-        rule.evaluate(contextWith(bar("50", "45"), Map.of("k", BigDecimal.TEN))).sufficientData());
+        rule.evaluate(contextWith(bar("50", "45"), Map.of(fastKey, BigDecimal.TEN)))
+            .sufficientData());
     assertFalse(
-        rule.evaluate(contextWith(bar("50", "45"), Map.of("d", BigDecimal.TEN))).sufficientData());
+        rule.evaluate(contextWith(bar("50", "45"), Map.of(slowKey, BigDecimal.TEN)))
+            .sufficientData());
   }
 
   private TradeDecisionContext contextWith(
@@ -110,7 +119,11 @@ class DailyStochasticTradeRuleTest {
         RSI_LOWER);
   }
 
-  private Map<String, BigDecimal> bar(String k, String d) {
-    return Map.of("k", new BigDecimal(k), "d", new BigDecimal(d));
+  private Map<String, BigDecimal> bar(String fastVal, String slowVal) {
+    return Map.of(
+        IndicatorValueKey.K.getValue(),
+        new BigDecimal(fastVal),
+        IndicatorValueKey.D.getValue(),
+        new BigDecimal(slowVal));
   }
 }

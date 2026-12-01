@@ -22,22 +22,16 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class TradeDecisionContextBuilder {
 
-  public static final Map<String, Integer> MACD_PARAMS = Map.of("fast", 12, "slow", 26, "signal", 9);
-  public static final Map<String, Integer> STOCHASTIC_PARAMS =
-      Map.of("k", 14, "kSmooth", 3, "dSmooth", 3);
-  public static final Map<String, Integer> RSI_PARAMS = Map.of("period", 14);
-
   /**
-   * Resolves the three required indicator definitions (MACD 12/26/9, Stochastic 14/3/3, RSI 14) on
-   * CLOSE prices along with their configured {@code upperBand} / {@code lowerBand} thresholds,
-   * failing fast if any definition or band threshold is missing or invalid.
+   * Resolves the configured MACD, Stochastic, and RSI definitions on CLOSE prices along with their
+   * configured {@code upperBand} / {@code lowerBand} thresholds, failing fast if any definition is
+   * missing, ambiguous, or has invalid band thresholds.
    */
   public static TradeDecisionIndicatorIds resolveIndicatorIds(
       List<IndicatorDefinition> definitions) {
-    IndicatorDefinition macdDef = findDefinition(definitions, IndicatorType.MACD, MACD_PARAMS);
-    IndicatorDefinition stochasticDef =
-        findDefinition(definitions, IndicatorType.STOCHASTIC, STOCHASTIC_PARAMS);
-    IndicatorDefinition rsiDef = findDefinition(definitions, IndicatorType.RSI, RSI_PARAMS);
+    IndicatorDefinition macdDef = findUniqueDefinition(definitions, IndicatorType.MACD);
+    IndicatorDefinition stochasticDef = findUniqueDefinition(definitions, IndicatorType.STOCHASTIC);
+    IndicatorDefinition rsiDef = findUniqueDefinition(definitions, IndicatorType.RSI);
 
     BigDecimal stochasticUpper = requireBand(stochasticDef, IndicatorParamKey.UPPER_BAND);
     BigDecimal stochasticLower = requireBand(stochasticDef, IndicatorParamKey.LOWER_BAND);
@@ -99,32 +93,26 @@ public class TradeDecisionContextBuilder {
         indicatorConfig.rsiLowerBand());
   }
 
-  private static IndicatorDefinition findDefinition(
-      List<IndicatorDefinition> definitions,
-      IndicatorType indicatorType,
-      Map<String, Integer> requiredParams) {
-    for (IndicatorDefinition definition : definitions) {
-      if (definition.getIndicatorType() == indicatorType
-          && definition.getSource() == PriceSource.CLOSE
-          && matchesRequiredParams(definition.getParams(), requiredParams)) {
-        return definition;
-      }
+  private static IndicatorDefinition findUniqueDefinition(
+      List<IndicatorDefinition> definitions, IndicatorType indicatorType) {
+    List<IndicatorDefinition> matches =
+        definitions.stream()
+            .filter(
+                definition ->
+                    definition.getIndicatorType() == indicatorType
+                        && definition.getSource() == PriceSource.CLOSE)
+            .toList();
+    if (matches.size() == 1) {
+      return matches.getFirst();
+    } else {
+      throw new IllegalStateException(
+          "Expected exactly 1 indicator definition for "
+              + indicatorType
+              + " on "
+              + PriceSource.CLOSE
+              + ", found "
+              + matches.size());
     }
-    throw new IllegalStateException(
-        "Required indicator definition not found: "
-            + indicatorType
-            + " CLOSE "
-            + requiredParams);
-  }
-
-  private static boolean matchesRequiredParams(
-      Map<String, Integer> actualParams, Map<String, Integer> requiredParams) {
-    for (Map.Entry<String, Integer> entry : requiredParams.entrySet()) {
-      if (!entry.getValue().equals(actualParams.get(entry.getKey()))) {
-        return false;
-      }
-    }
-    return true;
   }
 
   private static BigDecimal requireBand(IndicatorDefinition definition, IndicatorParamKey key) {

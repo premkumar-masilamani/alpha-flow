@@ -1,6 +1,8 @@
 package com.alphaflow.engine.decisions;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCondition;
+import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.util.List;
@@ -9,7 +11,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Evaluates Daily RSI (14) directional slope with Avoid-Extremes band filtering.
+ * Evaluates Daily RSI directional slope with Avoid-Extremes band filtering.
  *
  * <ul>
  *   <li><b>BUY:</b> Uptick ({@code rsi[t] > rsi[t-1]}) when {@code rsi[t] < upperBand}.
@@ -23,12 +25,6 @@ public class DailyRsiTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "DAILY_RSI";
   public static final int REQUIRED_BARS = 2;
-
-  public static final String CONDITION_UPTICK = "UPTICK";
-  public static final String CONDITION_DOWNTICK = "DOWNTICK";
-  public static final String CONDITION_OVERBOUGHT_FILTERED = "OVERBOUGHT_FILTERED";
-  public static final String CONDITION_OVERSOLD_FILTERED = "OVERSOLD_FILTERED";
-  public static final String CONDITION_FLAT = "FLAT";
 
   @Override
   public String getRuleName() {
@@ -60,25 +56,30 @@ public class DailyRsiTradeRule implements TradeRule {
       BigDecimal previousRsi,
       BigDecimal upperBand,
       BigDecimal lowerBand) {
-    Map<String, BigDecimal> values = Map.of("rsi", currentRsi, "prevRsi", previousRsi);
+    Map<String, BigDecimal> values =
+        Map.of(
+            TradeRuleValueKey.RSI.getValue(), currentRsi,
+            TradeRuleValueKey.PREV_RSI.getValue(), previousRsi);
 
     int slope = currentRsi.compareTo(previousRsi);
     if (slope > 0) {
       if (currentRsi.compareTo(upperBand) < 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, CONDITION_UPTICK, values);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.BUY, TradeRuleCondition.UPTICK, values);
       } else {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.HOLD, CONDITION_OVERBOUGHT_FILTERED, values);
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.OVERBOUGHT, values);
       }
     } else if (slope < 0) {
       if (currentRsi.compareTo(lowerBand) > 0) {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, CONDITION_DOWNTICK, values);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.SELL, TradeRuleCondition.DOWNTICK, values);
       } else {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.HOLD, CONDITION_OVERSOLD_FILTERED, values);
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.OVERSOLD, values);
       }
     } else {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, CONDITION_FLAT, values);
+      return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, TradeRuleCondition.FLAT, values);
     }
   }
 }

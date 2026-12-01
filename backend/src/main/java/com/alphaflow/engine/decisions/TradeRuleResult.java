@@ -1,6 +1,7 @@
 package com.alphaflow.engine.decisions;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCondition;
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -12,18 +13,20 @@ public record TradeRuleResult(
     Map<String, BigDecimal> values,
     boolean sufficientData) {
 
-  public static final String INSUFFICIENT_DATA = "INSUFFICIENT_DATA";
-
   public TradeRuleResult {
     values = Map.copyOf(values);
   }
 
   public static TradeRuleResult signal(
-      String ruleName, TradeAction action, String condition, Map<String, BigDecimal> values) {
-    return new TradeRuleResult(ruleName, action, condition, values, true);
+      String ruleName,
+      TradeAction action,
+      TradeRuleCondition condition,
+      Map<String, BigDecimal> values) {
+    return new TradeRuleResult(ruleName, action, condition.name(), values, true);
   }
 
   public static TradeRuleResult insufficient(String ruleName) {
-    return new TradeRuleResult(ruleName, TradeAction.HOLD, INSUFFICIENT_DATA, Map.of(), false);
+    return new TradeRuleResult(
+        ruleName, TradeAction.HOLD, TradeRuleCondition.INSUFFICIENT_DATA.name(), Map.of(), false);
   }
 }
