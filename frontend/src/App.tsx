@@ -628,10 +628,6 @@ function App() {
     }
   };
 
-  const formatLabel = (label: string): string => {
-    return label.replace(/^([A-Za-z]+)\((.*)\)$/, '$1 ($2)');
-  };
-
   const formatSectionDate = (dateStr?: string | null): string => {
     if (!dateStr || dateStr === "N/A") return "N/A";
     const parts = dateStr.split("T")[0].split("-");
@@ -717,7 +713,7 @@ function App() {
       );
     }
 
-    const { candle, dailyIndicators, weeklyIndicators } = analysisData;
+    const { candle } = analysisData;
     const priorDailyCandle =
       chartCandleData.length > 1 ? chartCandleData[chartCandleData.length - 2] : null;
     const overviewChangeBase = priorDailyCandle ? priorDailyCandle.close : candle.open;
@@ -1154,64 +1150,6 @@ function App() {
       );
     };
 
-    const renderIndicatorTable = (title: string, date: string, indicators: IndicatorSeries[]) => (
-      <div className="bg-slate-900/60 border border-slate-800 rounded-lg overflow-hidden shadow-lg backdrop-blur">
-        <div className="px-4 py-3 bg-slate-900/80 border-b border-slate-800 flex justify-between items-center">
-          <h2 className="text-base font-bold text-white">{title}</h2>
-          <span className="text-xs px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 font-semibold text-slate-300 font-mono">
-            {date || 'N/A'}
-          </span>
-        </div>
-        <div className="overflow-x-auto">
-          {indicators.length === 0 ? (
-            <div className="p-6 text-center text-slate-500 text-sm italic">
-              No indicators available for this timeframe.
-            </div>
-          ) : (
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-slate-950 text-slate-400 font-bold border-b border-slate-800">
-                  <th className="p-4 w-1/3">Indicator</th>
-                  <th className="p-4 w-2/3">Values</th>
-                </tr>
-              </thead>
-              <tbody>
-                {indicators.map((ind, idx) => {
-                  const pt = ind.points.length > 0 ? ind.points[0] : null;
-                  return (
-                    <tr key={`${ind.type}-${ind.params}-${idx}`} className="border-b border-slate-800/40 hover:bg-slate-900/20 transition-colors">
-                      <td className="p-4 font-bold text-slate-300">
-                        {formatLabel(ind.label || `${ind.type} (${ind.params})`)}
-                      </td>
-                      <td className="p-4 text-slate-400 font-mono">
-                        {pt ? (
-                          <div className="flex flex-wrap gap-4">
-                            {Object.entries(pt.values).map(([k, v]) => (
-                              <div key={k} className="flex gap-2 items-center">
-                                <span className="text-[10px] text-slate-500 uppercase tracking-wider">{k}:</span>
-                                <span className="text-slate-200">
-                                  {Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-slate-600 italic">No data</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-    );
-
-    const dailyDate = dailyIndicators[0]?.points[0]?.date || candle.date;
-    const weeklyDate = weeklyIndicators[0]?.points[0]?.date || '';
-
     return (
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-950 text-slate-200">
         {/* Summary Banner */}
@@ -1282,10 +1220,6 @@ function App() {
 
         {/* Chart Patterns */}
         {renderChartPatterns(overviewChartPatterns, recentDailyCandles)}
-
-        {/* Indicators Tables */}
-        {renderIndicatorTable("Daily Indicators", formatSectionDate(dailyDate), dailyIndicators)}
-        {renderIndicatorTable("Weekly Indicators", formatSectionDate(weeklyDate), weeklyIndicators)}
       </div>
     );
   };
