@@ -56,7 +56,7 @@ public class TradeDecisionContextBuilder {
    * indicator windows.
    *
    * <ul>
-   *   <li>Up to 3 Weekly MACD bars up to and including {@code evaluationDate}'s ISO week Monday.
+   *   <li>Up to 2 Weekly MACD bars up to and including {@code evaluationDate}'s ISO week Monday.
    *   <li>Up to 2 Daily Stochastic bars ending exactly on {@code evaluationDate}.
    *   <li>Up to 2 Daily RSI bars ending exactly on {@code evaluationDate}.
    * </ul>

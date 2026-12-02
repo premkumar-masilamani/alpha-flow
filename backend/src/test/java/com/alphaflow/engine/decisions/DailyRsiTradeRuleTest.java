@@ -2,6 +2,7 @@ package com.alphaflow.engine.decisions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
@@ -40,14 +41,6 @@ class DailyRsiTradeRuleTest {
   }
 
   @Test
-  void testUptickAtOrAboveUpperBandReturnsOverbought() {
-    TradeRuleResult result = rule.evaluate(contextWith(bar("68"), bar("70")));
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.RSI_OVERBOUGHT.name(), result.condition());
-  }
-
-  @Test
   void testDowntickAboveLowerBandReturnsSell() {
     TradeRuleResult result = rule.evaluate(contextWith(bar("55"), bar("50")));
     assertTrue(result.sufficientData());
@@ -56,19 +49,21 @@ class DailyRsiTradeRuleTest {
   }
 
   @Test
-  void testDowntickAtOrBelowLowerBandReturnsOversold() {
-    TradeRuleResult result = rule.evaluate(contextWith(bar("32"), bar("30")));
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.RSI_OVERSOLD.name(), result.condition());
-  }
+  void testOverboughtOversoldAndFlatReturnDefaultHoldWithNullCondition() {
+    TradeRuleResult overbought = rule.evaluate(contextWith(bar("68"), bar("70")));
+    assertTrue(overbought.sufficientData());
+    assertEquals(TradeAction.HOLD, overbought.action());
+    assertNull(overbought.condition());
 
-  @Test
-  void testFlatRsiReturnsHold() {
-    TradeRuleResult result = rule.evaluate(contextWith(bar("50"), bar("50")));
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.RSI_FLAT.name(), result.condition());
+    TradeRuleResult oversold = rule.evaluate(contextWith(bar("32"), bar("30")));
+    assertTrue(oversold.sufficientData());
+    assertEquals(TradeAction.HOLD, oversold.action());
+    assertNull(oversold.condition());
+
+    TradeRuleResult flat = rule.evaluate(contextWith(bar("50"), bar("50")));
+    assertTrue(flat.sufficientData());
+    assertEquals(TradeAction.HOLD, flat.action());
+    assertNull(flat.condition());
   }
 
   @Test

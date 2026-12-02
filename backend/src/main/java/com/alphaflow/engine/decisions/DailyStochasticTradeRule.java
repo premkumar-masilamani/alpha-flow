@@ -11,14 +11,12 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Evaluates Daily Stochastic crossovers with Avoid-Extremes band filtering.
+ * Evaluates Daily Stochastic crossover state with Avoid-Extremes band filtering.
  *
  * <ul>
- *   <li><b>BUY:</b> Positive Crossover ({@code %K} crosses above {@code %D}) when {@code %K <
- *       upperBand}.
- *   <li><b>SELL:</b> Negative Crossover ({@code %K} crosses below {@code %D}) when {@code %K >
- *       lowerBand}.
- *   <li><b>HOLD:</b> No crossover, or crossover occurs inside an extreme zone.
+ *   <li><b>BUY:</b> {@code %K > %D} when {@code %K < upperBand}.
+ *   <li><b>SELL:</b> {@code %K < %D} when {@code %K > lowerBand}.
+ *   <li><b>HOLD:</b> Default when neither BUY nor SELL condition holds.
  * </ul>
  */
 @Component
@@ -80,31 +78,14 @@ public class DailyStochasticTradeRule implements TradeRule {
             TradeRuleValueKey.PREV_D.getValue(), previousD);
 
     int currentDiff = currentK.compareTo(currentD);
-    if (currentDiff > 0) {
-      if (currentK.compareTo(upperBand) < 0) {
-        TradeRuleCondition condition =
-            (previousK.compareTo(previousD) <= 0)
-                ? TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER
-                : TradeRuleCondition.STOCHASTIC_BULLISH;
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, condition, values);
-      } else {
-        return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_OVERBOUGHT, values);
-      }
-    } else if (currentDiff < 0) {
-      if (currentK.compareTo(lowerBand) > 0) {
-        TradeRuleCondition condition =
-            (previousK.compareTo(previousD) >= 0)
-                ? TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER
-                : TradeRuleCondition.STOCHASTIC_BEARISH;
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, condition, values);
-      } else {
-        return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_OVERSOLD, values);
-      }
-    } else {
+    if (currentDiff > 0 && currentK.compareTo(upperBand) < 0) {
       return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_FLAT, values);
+          RULE_NAME, TradeAction.BUY, TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER, values);
+    } else if (currentDiff < 0 && currentK.compareTo(lowerBand) > 0) {
+      return TradeRuleResult.signal(
+          RULE_NAME, TradeAction.SELL, TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER, values);
+    } else {
+      return TradeRuleResult.hold(RULE_NAME, values);
     }
   }
 }

@@ -53,7 +53,10 @@ const formatRuleName = (ruleName: string): string => {
     return RULE_LABELS[ruleName] ?? ruleName.replace(/_/g, ' ');
 };
 
-const formatCondition = (condition: string): string => {
+const formatCondition = (condition: string | null | undefined): string => {
+    if (!condition) {
+        return '—';
+    }
     let stripped = condition;
     for (const prefix of CONDITION_PREFIXES) {
         if (stripped.startsWith(prefix)) {

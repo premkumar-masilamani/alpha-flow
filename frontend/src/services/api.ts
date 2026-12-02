@@ -287,7 +287,7 @@ export type TradeAction = 'BUY' | 'SELL' | 'HOLD';
 export interface TradeRuleVerdict {
     ruleName: string;
     action: TradeAction;
-    condition: string;
+    condition: string | null;
     values?: Record<string, number>;
 }
 

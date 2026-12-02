@@ -203,8 +203,8 @@ class TradeDecisionContextBuilderTest {
         TradeDecisionContextBuilder.buildContext(
             LocalDate.of(2026, 11, 26), config, weeklyMacd, dailyStoch, dailyRsi);
 
-    assertEquals(3, context.weeklyMacdBars().size());
-    assertEquals(BigDecimal.TWO, context.weeklyMacdBars().getFirst().get(macdKey));
+    assertEquals(2, context.weeklyMacdBars().size());
+    assertEquals(new BigDecimal("3"), context.weeklyMacdBars().getFirst().get(macdKey));
     assertEquals(new BigDecimal("4"), context.weeklyMacdBars().getLast().get(macdKey));
 
     assertEquals(2, context.dailyStochasticBars().size());

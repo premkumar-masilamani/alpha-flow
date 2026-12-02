@@ -80,11 +80,7 @@ class TradeDecisionEvaluatorTest {
             "R1",
             TradeRuleResult.signal(
                 "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
-    TradeRule secondRule =
-        stubRule(
-            "R2",
-            TradeRuleResult.signal(
-                "R2", TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_FLAT, Map.of()));
+    TradeRule secondRule = stubRule("R2", TradeRuleResult.hold("R2", Map.of()));
     TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
 
     Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);

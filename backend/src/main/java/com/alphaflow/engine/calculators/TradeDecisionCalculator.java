@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.NavigableSet;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import lombok.extern.slf4j.Slf4j;
@@ -246,7 +247,7 @@ public class TradeDecisionCalculator implements PipelineJob {
       TradeRuleDetail newDetail = updated.get(i);
       if (!oldDetail.ruleName().equals(newDetail.ruleName())
           || oldDetail.action() != newDetail.action()
-          || !oldDetail.condition().equals(newDetail.condition())
+          || !Objects.equals(oldDetail.condition(), newDetail.condition())
           || hasValuesChanged(oldDetail.values(), newDetail.values())) {
         return true;
       }

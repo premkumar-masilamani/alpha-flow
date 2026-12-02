@@ -2,6 +2,7 @@ package com.alphaflow.engine.decisions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
@@ -30,54 +31,49 @@ class DailyStochasticTradeRuleTest {
   }
 
   @Test
-  void testPositiveCrossoverBelowUpperBandReturnsBuy() {
-    TradeRuleResult result = rule.evaluate(contextWith(bar("40", "45"), bar("50", "46")));
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER.name(), result.condition());
-    assertEquals(new BigDecimal("50"), result.values().get(TradeRuleValueKey.K.getValue()));
-    assertEquals(new BigDecimal("46"), result.values().get(TradeRuleValueKey.D.getValue()));
-    assertEquals(new BigDecimal("40"), result.values().get(TradeRuleValueKey.PREV_K.getValue()));
-    assertEquals(new BigDecimal("45"), result.values().get(TradeRuleValueKey.PREV_D.getValue()));
+  void testPositiveCrossoverStateBelowUpperBandReturnsBuy() {
+    TradeRuleResult crossing = rule.evaluate(contextWith(bar("40", "45"), bar("50", "46")));
+    assertTrue(crossing.sufficientData());
+    assertEquals(TradeAction.BUY, crossing.action());
+    assertEquals(TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER.name(), crossing.condition());
+    assertEquals(new BigDecimal("50"), crossing.values().get(TradeRuleValueKey.K.getValue()));
+    assertEquals(new BigDecimal("46"), crossing.values().get(TradeRuleValueKey.D.getValue()));
+    assertEquals(new BigDecimal("40"), crossing.values().get(TradeRuleValueKey.PREV_K.getValue()));
+    assertEquals(new BigDecimal("45"), crossing.values().get(TradeRuleValueKey.PREV_D.getValue()));
+
+    TradeRuleResult ongoing = rule.evaluate(contextWith(bar("55", "45"), bar("60", "50")));
+    assertEquals(TradeAction.BUY, ongoing.action());
+    assertEquals(TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER.name(), ongoing.condition());
   }
 
   @Test
-  void testPositiveCrossoverAtOrAboveUpperBandReturnsOverbought() {
-    TradeRuleResult result = rule.evaluate(contextWith(bar("79", "79"), bar("80", "79")));
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_OVERBOUGHT.name(), result.condition());
+  void testNegativeCrossoverStateAboveLowerBandReturnsSell() {
+    TradeRuleResult crossing = rule.evaluate(contextWith(bar("60", "55"), bar("50", "54")));
+    assertTrue(crossing.sufficientData());
+    assertEquals(TradeAction.SELL, crossing.action());
+    assertEquals(TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER.name(), crossing.condition());
+
+    TradeRuleResult ongoing = rule.evaluate(contextWith(bar("40", "50"), bar("42", "48")));
+    assertEquals(TradeAction.SELL, ongoing.action());
+    assertEquals(TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER.name(), ongoing.condition());
   }
 
   @Test
-  void testNegativeCrossoverAboveLowerBandReturnsSell() {
-    TradeRuleResult result = rule.evaluate(contextWith(bar("60", "55"), bar("50", "54")));
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER.name(), result.condition());
-  }
+  void testOverboughtOversoldAndEqualReturnDefaultHoldWithNullCondition() {
+    TradeRuleResult overbought = rule.evaluate(contextWith(bar("79", "79"), bar("80", "79")));
+    assertTrue(overbought.sufficientData());
+    assertEquals(TradeAction.HOLD, overbought.action());
+    assertNull(overbought.condition());
 
-  @Test
-  void testNegativeCrossoverAtOrBelowLowerBandReturnsOversold() {
-    TradeRuleResult result = rule.evaluate(contextWith(bar("21", "21"), bar("20", "21")));
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_OVERSOLD.name(), result.condition());
-  }
+    TradeRuleResult oversold = rule.evaluate(contextWith(bar("21", "21"), bar("20", "21")));
+    assertTrue(oversold.sufficientData());
+    assertEquals(TradeAction.HOLD, oversold.action());
+    assertNull(oversold.condition());
 
-  @Test
-  void testOngoingBullishAndBearishStatesAndFlat() {
-    TradeRuleResult bullish = rule.evaluate(contextWith(bar("55", "45"), bar("60", "50")));
-    assertEquals(TradeAction.BUY, bullish.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_BULLISH.name(), bullish.condition());
-
-    TradeRuleResult bearish = rule.evaluate(contextWith(bar("40", "50"), bar("42", "48")));
-    assertEquals(TradeAction.SELL, bearish.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_BEARISH.name(), bearish.condition());
-
-    TradeRuleResult flat = rule.evaluate(contextWith(bar("40", "50"), bar("50", "50")));
-    assertEquals(TradeAction.HOLD, flat.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_FLAT.name(), flat.condition());
+    TradeRuleResult equal = rule.evaluate(contextWith(bar("40", "50"), bar("50", "50")));
+    assertTrue(equal.sufficientData());
+    assertEquals(TradeAction.HOLD, equal.action());
+    assertNull(equal.condition());
   }
 
   @Test

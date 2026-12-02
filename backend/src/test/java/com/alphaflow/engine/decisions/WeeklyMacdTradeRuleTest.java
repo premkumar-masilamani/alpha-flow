@@ -2,6 +2,7 @@ package com.alphaflow.engine.decisions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
@@ -26,9 +27,7 @@ class WeeklyMacdTradeRuleTest {
 
   @Test
   void testPositiveCrossoverReturnsBuy() {
-    TradeDecisionContext context =
-        contextWith(bar("1.0", "1.5"), bar("1.2", "1.2"), bar("1.5", "1.3"));
-    TradeRuleResult result = rule.evaluate(context);
+    TradeRuleResult result = rule.evaluate(contextWith(bar("1.2", "1.2"), bar("1.5", "1.3")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
     assertEquals(TradeRuleCondition.MACD_POSITIVE_CROSSOVER.name(), result.condition());
@@ -42,9 +41,7 @@ class WeeklyMacdTradeRuleTest {
 
   @Test
   void testNegativeCrossoverReturnsSell() {
-    TradeDecisionContext context =
-        contextWith(bar("2.0", "1.5"), bar("1.5", "1.5"), bar("1.2", "1.4"));
-    TradeRuleResult result = rule.evaluate(context);
+    TradeRuleResult result = rule.evaluate(contextWith(bar("1.5", "1.5"), bar("1.2", "1.4")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
     assertEquals(TradeRuleCondition.MACD_NEGATIVE_CROSSOVER.name(), result.condition());
@@ -52,9 +49,7 @@ class WeeklyMacdTradeRuleTest {
 
   @Test
   void testUptickWithoutCrossoverReturnsBuy() {
-    TradeDecisionContext context =
-        contextWith(bar("2.0", "1.0"), bar("2.2", "1.2"), bar("2.5", "1.3"));
-    TradeRuleResult result = rule.evaluate(context);
+    TradeRuleResult result = rule.evaluate(contextWith(bar("2.2", "1.2"), bar("2.5", "1.3")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
     assertEquals(TradeRuleCondition.MACD_UPTICK.name(), result.condition());
@@ -62,42 +57,18 @@ class WeeklyMacdTradeRuleTest {
 
   @Test
   void testDowntickWithoutCrossoverReturnsSell() {
-    TradeDecisionContext context =
-        contextWith(bar("1.0", "2.0"), bar("0.8", "1.9"), bar("0.5", "1.8"));
-    TradeRuleResult result = rule.evaluate(context);
+    TradeRuleResult result = rule.evaluate(contextWith(bar("0.8", "1.9"), bar("0.5", "1.8")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
     assertEquals(TradeRuleCondition.MACD_DOWNTICK.name(), result.condition());
   }
 
   @Test
-  void testFlatAfterDownReturnsBuy() {
-    TradeDecisionContext context =
-        contextWith(bar("2.5", "1.0"), bar("2.0", "1.0"), bar("2.0", "1.0"));
-    TradeRuleResult result = rule.evaluate(context);
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.MACD_FLAT_AFTER_DOWN.name(), result.condition());
-  }
-
-  @Test
-  void testFlatAfterUpReturnsSell() {
-    TradeDecisionContext context =
-        contextWith(bar("1.5", "1.0"), bar("2.0", "1.0"), bar("2.0", "1.0"));
-    TradeRuleResult result = rule.evaluate(context);
-    assertTrue(result.sufficientData());
-    assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.MACD_FLAT_AFTER_UP.name(), result.condition());
-  }
-
-  @Test
-  void testFlatAfterFlatReturnsHold() {
-    TradeDecisionContext context =
-        contextWith(bar("2.0", "1.0"), bar("2.0", "1.0"), bar("2.0", "1.0"));
-    TradeRuleResult result = rule.evaluate(context);
+  void testFlatMacdReturnsDefaultHoldWithNullCondition() {
+    TradeRuleResult result = rule.evaluate(contextWith(bar("2.0", "1.0"), bar("2.0", "1.0")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.MACD_FLAT.name(), result.condition());
+    assertNull(result.condition());
   }
 
   @Test
@@ -105,7 +76,7 @@ class WeeklyMacdTradeRuleTest {
     TradeDecisionContext tooFew =
         new TradeDecisionContext(
             EVAL_DATE,
-            List.of(bar("1.0", "1.0"), bar("1.2", "1.1")),
+            List.of(bar("1.2", "1.1")),
             List.of(),
             List.of(),
             new BigDecimal("80"),
@@ -116,30 +87,25 @@ class WeeklyMacdTradeRuleTest {
 
     String signalKey = IndicatorValueKey.SIGNAL.getValue();
     assertFalse(
-        rule.evaluate(contextWith(Map.of(signalKey, BigDecimal.ONE), bar("1.0", "1.0"), bar("1.2", "1.0")))
+        rule.evaluate(contextWith(Map.of(signalKey, BigDecimal.ONE), bar("1.2", "1.0")))
             .sufficientData());
     assertFalse(
-        rule.evaluate(contextWith(bar("1.0", "1.0"), Map.of(signalKey, BigDecimal.ONE), bar("1.2", "1.0")))
-            .sufficientData());
-    assertFalse(
-        rule.evaluate(contextWith(bar("1.0", "1.0"), bar("1.2", "1.0"), Map.of(signalKey, BigDecimal.ONE)))
+        rule.evaluate(contextWith(bar("1.2", "1.0"), Map.of(signalKey, BigDecimal.ONE)))
             .sufficientData());
     String macdKey = IndicatorValueKey.MACD.getValue();
     assertFalse(
-        rule.evaluate(contextWith(bar("1.0", "1.0"), Map.of(macdKey, BigDecimal.ONE), bar("1.2", "1.0")))
+        rule.evaluate(contextWith(Map.of(macdKey, BigDecimal.ONE), bar("1.2", "1.0")))
             .sufficientData());
     assertFalse(
-        rule.evaluate(contextWith(bar("1.0", "1.0"), bar("1.2", "1.0"), Map.of(macdKey, BigDecimal.ONE)))
+        rule.evaluate(contextWith(bar("1.2", "1.0"), Map.of(macdKey, BigDecimal.ONE)))
             .sufficientData());
   }
 
   private TradeDecisionContext contextWith(
-      Map<String, BigDecimal> prior,
-      Map<String, BigDecimal> previous,
-      Map<String, BigDecimal> current) {
+      Map<String, BigDecimal> previous, Map<String, BigDecimal> current) {
     return new TradeDecisionContext(
         EVAL_DATE,
-        List.of(prior, previous, current),
+        List.of(previous, current),
         List.of(),
         List.of(),
         new BigDecimal("80"),
