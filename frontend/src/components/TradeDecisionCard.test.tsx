@@ -1,9 +1,39 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import TradeDecisionCard from './TradeDecisionCard';
+import TradeDecisionBadge from './TradeDecisionBadge';
+
+describe('TradeDecisionBadge Component', () => {
+    it('renders prominent BUY/SELL/HOLD buttons with active state', () => {
+        render(
+            <TradeDecisionBadge
+                decision={{
+                    date: '2026-11-30',
+                    decision: 'BUY',
+                    rules: [],
+                }}
+            />
+        );
+
+        expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByTestId('trade-decision-btn-sell')).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByTestId('trade-decision-btn-hold')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('renders loading, empty, and error states gracefully', () => {
+        const { rerender } = render(<TradeDecisionBadge decision={null} loading={true} />);
+        expect(screen.getByText('Loading decision...')).toBeInTheDocument();
+
+        rerender(<TradeDecisionBadge decision={null} loading={false} />);
+        expect(screen.getByText('No Signal')).toBeInTheDocument();
+
+        rerender(<TradeDecisionBadge decision={null} error="unavailable" />);
+        expect(screen.getByText('Decision unavailable')).toBeInTheDocument();
+    });
+});
 
 describe('TradeDecisionCard Component', () => {
-    it('renders prominent BUY/SELL/HOLD buttons, right-aligned date badge, value tables, and plain setup column', () => {
+    it('renders right-aligned date badge, value tables, and plain setup column', () => {
         render(
             <TradeDecisionCard
                 decision={{
@@ -58,9 +88,6 @@ describe('TradeDecisionCard Component', () => {
         );
 
         expect(screen.getByText('Trade Decision')).toBeInTheDocument();
-        expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByTestId('trade-decision-btn-sell')).toHaveAttribute('aria-pressed', 'false');
-        expect(screen.getByTestId('trade-decision-btn-hold')).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByTestId('trade-decision-date')).toHaveTextContent('MON, NOV 30, 2026');
 
         const mainTable = screen.getByTestId('trade-decision-rules-table');
@@ -122,7 +149,7 @@ describe('TradeDecisionCard Component', () => {
         expect(screen.getByText('Loading decision...')).toBeInTheDocument();
 
         rerender(<TradeDecisionCard decision={null} loading={false} />);
-        expect(screen.getByText('No Signal')).toBeInTheDocument();
+        expect(screen.getByText('No trade decision rules available.')).toBeInTheDocument();
 
         rerender(<TradeDecisionCard decision={null} error="unavailable" />);
         expect(screen.getByText('Decision unavailable')).toBeInTheDocument();

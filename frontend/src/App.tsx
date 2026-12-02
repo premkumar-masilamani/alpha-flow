@@ -5,6 +5,7 @@ import Sidebar from "./components/Sidebar";
 import Chart from "./components/Chart";
 import IndicatorControls from "./components/IndicatorControls";
 import PriceSummaryBanner from "./components/PriceSummaryBanner";
+import TradeDecisionBadge from "./components/TradeDecisionBadge";
 import TradeDecisionCard from "./components/TradeDecisionCard";
 import CandlestickPatternModal from "./components/CandlestickPatternModal";
 import ChartPatternModal from "./components/ChartPatternModal";
@@ -1320,8 +1321,13 @@ function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {loading && <Loader2 className="animate-spin text-blue-500" />}
+            <TradeDecisionBadge
+              decision={latestTradeDecision}
+              loading={tradeDecisionLoading}
+              error={tradeDecisionError}
+            />
           </div>
         </div>
 

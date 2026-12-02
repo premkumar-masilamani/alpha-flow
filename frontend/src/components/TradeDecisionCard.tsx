@@ -1,8 +1,6 @@
 import React from 'react';
 import type { LatestTradeDecision, TradeAction } from '../services/api';
 
-const TRADE_ACTIONS: TradeAction[] = ['BUY', 'SELL', 'HOLD'];
-
 const RULE_LABELS: Record<string, string> = {
     WEEKLY_MACD: 'MACD (12, 26, 9) · Weekly',
     DAILY_STOCHASTIC: 'Stochastic (14, 3, 3) · Daily',
@@ -48,18 +46,6 @@ const RULE_METRIC_ROWS: Record<string, MetricRowDef[]> = {
             format: 'integer',
         },
     ],
-};
-
-const ACTIVE_BUTTON_STYLES: Record<TradeAction, string> = {
-    BUY: 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.35)] ring-1 ring-emerald-400/50',
-    SELL: 'bg-rose-500/20 border-rose-400 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.35)] ring-1 ring-rose-400/50',
-    HOLD: 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.3)] ring-1 ring-amber-400/50',
-};
-
-const ACTIVE_DOT_STYLES: Record<TradeAction, string> = {
-    BUY: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]',
-    SELL: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)]',
-    HOLD: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]',
 };
 
 const ROW_DECISION_BADGE_STYLES: Record<TradeAction, string> = {
@@ -186,66 +172,29 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base font-bold text-white">Trade Decision</h2>
 
-                <div className="flex flex-wrap items-center gap-3">
-                    {loading ? (
-                        <span className="px-3 py-1.5 rounded-md border border-slate-700 bg-slate-800/70 text-xs text-slate-400 font-mono animate-pulse">
-                            Loading decision...
-                        </span>
-                    ) : error ? (
-                        <span className="px-3 py-1.5 rounded-md border border-rose-800/60 bg-rose-950/40 text-xs text-rose-300 font-mono">
-                            Decision unavailable
-                        </span>
-                    ) : decision ? (
-                        <div
-                            data-testid="trade-decision-badge"
-                            className="flex flex-wrap items-center gap-2.5"
-                            role="group"
-                            aria-label="Trade Decision Signal"
-                        >
-                            {TRADE_ACTIONS.map((action) => {
-                                const isActive = decision.decision === action;
-                                return (
-                                    <button
-                                        key={action}
-                                        type="button"
-                                        aria-pressed={isActive}
-                                        data-testid={`trade-decision-btn-${action.toLowerCase()}`}
-                                        className={`inline-flex items-center gap-2 px-6 py-2 rounded-lg border-2 text-sm font-extrabold font-mono tracking-widest uppercase transition-all cursor-default select-none ${
-                                            isActive
-                                                ? ACTIVE_BUTTON_STYLES[action]
-                                                : 'bg-slate-950/60 border-slate-800 text-slate-600 opacity-50'
-                                        }`}
-                                    >
-                                        <span
-                                            className={`w-2.5 h-2.5 rounded-full ${
-                                                isActive
-                                                    ? ACTIVE_DOT_STYLES[action]
-                                                    : 'bg-slate-700'
-                                            }`}
-                                        />
-                                        <span>{action}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <span className="px-3 py-1.5 rounded-md border border-slate-700 bg-slate-800/60 text-xs text-slate-400 font-mono">
-                            No Signal
-                        </span>
-                    )}
-
-                    {decision && (
-                        <span
-                            data-testid="trade-decision-date"
-                            className="text-xs px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 font-semibold text-slate-300 font-mono"
-                        >
-                            {formatDisplayDate(decision.date)}
-                        </span>
-                    )}
-                </div>
+                {decision && (
+                    <span
+                        data-testid="trade-decision-date"
+                        className="text-xs px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 font-semibold text-slate-300 font-mono"
+                    >
+                        {formatDisplayDate(decision.date)}
+                    </span>
+                )}
             </div>
 
-            {!loading && !error && decision && decision.rules.length > 0 && (
+            {loading ? (
+                <div className="py-4 text-center text-xs text-slate-400 font-mono animate-pulse">
+                    Loading decision...
+                </div>
+            ) : error ? (
+                <div className="py-4 text-center text-xs text-rose-300 font-mono">
+                    Decision unavailable
+                </div>
+            ) : !decision || decision.rules.length === 0 ? (
+                <div className="py-4 text-center text-xs text-slate-500 italic">
+                    No trade decision rules available.
+                </div>
+            ) : (
                 <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/60">
                     <table
                         data-testid="trade-decision-rules-table"

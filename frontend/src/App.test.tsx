@@ -278,4 +278,20 @@ describe('App Component', () => {
         });
         expect(screen.getByText('Obsolete Data')).toBeInTheDocument();
     });
+
+    it('renders overall TradeDecisionBadge in the top header bar on both Technical Analysis and Technical Chart tabs', async () => {
+        window.history.replaceState({}, '', '/?ticker=NIFTY50&tab=charts');
+        vi.mocked(api.getLatestTradeDecision).mockResolvedValue({
+            date: '2026-11-30',
+            decision: 'BUY',
+            rules: [],
+        });
+
+        render(<App />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('trade-decision-badge')).toBeInTheDocument();
+        });
+        expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
+    });
 });
