@@ -5,18 +5,25 @@ import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Evaluates Daily EMA stacking alignment (fast / medium / slow, e.g. 5 / 13 / 26).
+ * Evaluates Daily EMA (5 / 13 / 26) crossover state and recent crossovers over the last 3 candles.
  *
  * <ul>
- *   <li><b>BUY:</b> {@code emaFast > emaMedium && emaMedium > emaSlow}.
- *   <li><b>SELL:</b> {@code emaFast < emaMedium && emaMedium < emaSlow}.
- *   <li><b>HOLD:</b> Default when EMAs are not strictly aligned.
+ *   <li><b>BUY:</b> Fast EMA is in a positive crossover state ({@code emaFast > emaMedium &&
+ *       emaFast > emaSlow}), OR {@code emaFast} had a positive crossover with {@code emaMedium} or
+ *       {@code emaSlow} within the last 3 candles (and remains above it), without a conflicting
+ *       sell signal.
+ *   <li><b>SELL:</b> Fast EMA is in a negative crossover state ({@code emaFast < emaMedium &&
+ *       emaFast < emaSlow}), OR {@code emaFast} had a negative crossover with {@code emaMedium} or
+ *       {@code emaSlow} within the last 3 candles (and remains below it), without a conflicting buy
+ *       signal.
+ *   <li><b>HOLD:</b> Default when neither BUY nor SELL condition holds (or signals conflict).
  * </ul>
  */
 @Component
@@ -24,7 +31,8 @@ import org.springframework.stereotype.Component;
 public class DailyEmaAlignmentTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "DAILY_EMA";
-  public static final int REQUIRED_BARS = 2;
+  public static final int CROSSOVER_LOOKBACK_CANDLES = 3;
+  public static final int REQUIRED_BARS = CROSSOVER_LOOKBACK_CANDLES + 1;
 
   @Override
   public String getRuleName() {
@@ -34,62 +42,97 @@ public class DailyEmaAlignmentTradeRule implements TradeRule {
   @Override
   public TradeRuleResult evaluate(TradeDecisionContext context) {
     EmaSeriesWindow window = context.dailyEmaWindow();
-    List<Map<String, BigDecimal>> fastBars = window.fastBars();
-    List<Map<String, BigDecimal>> mediumBars = window.mediumBars();
-    List<Map<String, BigDecimal>> slowBars = window.slowBars();
+    List<BigDecimal> fastValues = extractTailValues(window.fastBars());
+    List<BigDecimal> mediumValues = extractTailValues(window.mediumBars());
+    List<BigDecimal> slowValues = extractTailValues(window.slowBars());
 
-    if (fastBars.size() >= REQUIRED_BARS
-        && mediumBars.size() >= REQUIRED_BARS
-        && slowBars.size() >= REQUIRED_BARS) {
-      String valueKey = IndicatorValueKey.VALUE.getValue();
-      BigDecimal currentFast = fastBars.getLast().get(valueKey);
-      BigDecimal previousFast = fastBars.get(fastBars.size() - 2).get(valueKey);
-      BigDecimal currentMedium = mediumBars.getLast().get(valueKey);
-      BigDecimal previousMedium = mediumBars.get(mediumBars.size() - 2).get(valueKey);
-      BigDecimal currentSlow = slowBars.getLast().get(valueKey);
-      BigDecimal previousSlow = slowBars.get(slowBars.size() - 2).get(valueKey);
-
-      if (currentFast != null
-          && previousFast != null
-          && currentMedium != null
-          && previousMedium != null
-          && currentSlow != null
-          && previousSlow != null) {
-        return evaluateValues(
-            currentFast, previousFast, currentMedium, previousMedium, currentSlow, previousSlow);
-      } else {
-        return TradeRuleResult.insufficient(RULE_NAME);
-      }
+    if (!fastValues.isEmpty() && !mediumValues.isEmpty() && !slowValues.isEmpty()) {
+      return evaluateSeries(fastValues, mediumValues, slowValues);
     } else {
       return TradeRuleResult.insufficient(RULE_NAME);
     }
   }
 
-  private TradeRuleResult evaluateValues(
-      BigDecimal currentFast,
-      BigDecimal previousFast,
-      BigDecimal currentMedium,
-      BigDecimal previousMedium,
-      BigDecimal currentSlow,
-      BigDecimal previousSlow) {
+  private List<BigDecimal> extractTailValues(List<Map<String, BigDecimal>> bars) {
+    if (bars.size() >= REQUIRED_BARS) {
+      int startIndex = bars.size() - REQUIRED_BARS;
+      String valueKey = IndicatorValueKey.VALUE.getValue();
+      List<BigDecimal> extracted = new ArrayList<>(REQUIRED_BARS);
+      for (int i = startIndex; i < bars.size(); i++) {
+        BigDecimal value = bars.get(i).get(valueKey);
+        if (value == null) {
+          return List.of();
+        }
+        extracted.add(value);
+      }
+      return extracted;
+    } else {
+      return List.of();
+    }
+  }
+
+  private TradeRuleResult evaluateSeries(
+      List<BigDecimal> fastValues, List<BigDecimal> mediumValues, List<BigDecimal> slowValues) {
+    int lastIndex = fastValues.size() - 1;
+    BigDecimal currentFast = fastValues.get(lastIndex);
+    BigDecimal currentMedium = mediumValues.get(lastIndex);
+    BigDecimal currentSlow = slowValues.get(lastIndex);
+
     Map<String, BigDecimal> values =
         Map.of(
             TradeRuleValueKey.EMA_FAST.getValue(), currentFast,
-            TradeRuleValueKey.PREV_EMA_FAST.getValue(), previousFast,
+            TradeRuleValueKey.PREV_EMA_FAST.getValue(), fastValues.get(lastIndex - 1),
             TradeRuleValueKey.EMA_MEDIUM.getValue(), currentMedium,
-            TradeRuleValueKey.PREV_EMA_MEDIUM.getValue(), previousMedium,
+            TradeRuleValueKey.PREV_EMA_MEDIUM.getValue(), mediumValues.get(lastIndex - 1),
             TradeRuleValueKey.EMA_SLOW.getValue(), currentSlow,
-            TradeRuleValueKey.PREV_EMA_SLOW.getValue(), previousSlow);
+            TradeRuleValueKey.PREV_EMA_SLOW.getValue(), slowValues.get(lastIndex - 1));
 
-    if (currentFast.compareTo(currentMedium) > 0 && currentMedium.compareTo(currentSlow) > 0) {
+    boolean inPositiveState =
+        currentFast.compareTo(currentMedium) > 0 && currentFast.compareTo(currentSlow) > 0;
+    boolean inNegativeState =
+        currentFast.compareTo(currentMedium) < 0 && currentFast.compareTo(currentSlow) < 0;
+
+    boolean buySignal =
+        inPositiveState
+            || hasPositiveCrossover(fastValues, mediumValues)
+            || hasPositiveCrossover(fastValues, slowValues);
+    boolean sellSignal =
+        inNegativeState
+            || hasNegativeCrossover(fastValues, mediumValues)
+            || hasNegativeCrossover(fastValues, slowValues);
+
+    if (buySignal && !sellSignal) {
       return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.BUY, TradeRuleCondition.EMA_BULLISH_ALIGNMENT, values);
-    } else if (currentFast.compareTo(currentMedium) < 0
-        && currentMedium.compareTo(currentSlow) < 0) {
+          RULE_NAME, TradeAction.BUY, TradeRuleCondition.EMA_POSITIVE_CROSSOVER, values);
+    } else if (sellSignal && !buySignal) {
       return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.SELL, TradeRuleCondition.EMA_BEARISH_ALIGNMENT, values);
+          RULE_NAME, TradeAction.SELL, TradeRuleCondition.EMA_NEGATIVE_CROSSOVER, values);
     } else {
       return TradeRuleResult.hold(RULE_NAME, values);
     }
+  }
+
+  private boolean hasPositiveCrossover(List<BigDecimal> fast, List<BigDecimal> other) {
+    if (fast.getLast().compareTo(other.getLast()) > 0) {
+      for (int i = 1; i < fast.size(); i++) {
+        if (fast.get(i - 1).compareTo(other.get(i - 1)) <= 0
+            && fast.get(i).compareTo(other.get(i)) > 0) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private boolean hasNegativeCrossover(List<BigDecimal> fast, List<BigDecimal> other) {
+    if (fast.getLast().compareTo(other.getLast()) < 0) {
+      for (int i = 1; i < fast.size(); i++) {
+        if (fast.get(i - 1).compareTo(other.get(i - 1)) >= 0
+            && fast.get(i).compareTo(other.get(i)) < 0) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 }

@@ -62,7 +62,7 @@ describe('TradeDecisionCard Component', () => {
                         {
                             ruleName: 'DAILY_EMA',
                             action: 'BUY',
-                            condition: 'EMA_BULLISH_ALIGNMENT',
+                            condition: 'EMA_POSITIVE_CROSSOVER',
                             values: {
                                 emaFast: 110.5,
                                 prevEmaFast: 108.2,
@@ -105,8 +105,8 @@ describe('TradeDecisionCard Component', () => {
         expect(leftTable).toHaveTextContent('MACD (12, 26, 9) · Weekly');
         expect(leftTable).toHaveTextContent('Stochastic (14, 3, 3) · Daily');
         expect(leftTable).toHaveTextContent('RSI (14) · Daily');
-        expect(screen.getAllByText('Positive Crossover')).toHaveLength(2);
-        expect(screen.getByText('Uptick')).toBeInTheDocument();
+        expect(within(leftTable).getAllByText('Positive Crossover')).toHaveLength(2);
+        expect(within(leftTable).getByText('Uptick')).toBeInTheDocument();
 
         const macdTable = screen.getByTestId('rule-values-table-WEEKLY_MACD');
         expect(macdTable).toHaveTextContent('Previous');
@@ -117,7 +117,7 @@ describe('TradeDecisionCard Component', () => {
         // Right block: EMA & Volume without Previous column
         expect(rightTable).toHaveTextContent('EMA (5, 13, 26) · Daily');
         expect(rightTable).toHaveTextContent('Volume (SMA 20) · Daily');
-        expect(rightTable).toHaveTextContent('Bullish Alignment');
+        expect(rightTable).toHaveTextContent('Positive Crossover');
         expect(rightTable).toHaveTextContent('Green Heavy');
         expect(rightTable).not.toHaveTextContent('Previous');
 
