@@ -84,7 +84,7 @@ class TradeDecisionEvaluatorTest {
         stubRule(
             "R2",
             TradeRuleResult.signal(
-                "R2", TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_NO_CROSSOVER, Map.of()));
+                "R2", TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_FLAT, Map.of()));
     TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
 
     Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);

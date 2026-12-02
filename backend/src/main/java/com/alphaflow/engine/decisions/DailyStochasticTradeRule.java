@@ -79,25 +79,32 @@ public class DailyStochasticTradeRule implements TradeRule {
             TradeRuleValueKey.PREV_K.getValue(), previousK,
             TradeRuleValueKey.PREV_D.getValue(), previousD);
 
-    if (previousK.compareTo(previousD) <= 0 && currentK.compareTo(currentD) > 0) {
+    int currentDiff = currentK.compareTo(currentD);
+    if (currentDiff > 0) {
       if (currentK.compareTo(upperBand) < 0) {
-        return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.BUY, TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER, values);
+        TradeRuleCondition condition =
+            (previousK.compareTo(previousD) <= 0)
+                ? TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER
+                : TradeRuleCondition.STOCHASTIC_BULLISH;
+        return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, condition, values);
       } else {
         return TradeRuleResult.signal(
             RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_OVERBOUGHT, values);
       }
-    } else if (previousK.compareTo(previousD) >= 0 && currentK.compareTo(currentD) < 0) {
+    } else if (currentDiff < 0) {
       if (currentK.compareTo(lowerBand) > 0) {
-        return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.SELL, TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER, values);
+        TradeRuleCondition condition =
+            (previousK.compareTo(previousD) >= 0)
+                ? TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER
+                : TradeRuleCondition.STOCHASTIC_BEARISH;
+        return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, condition, values);
       } else {
         return TradeRuleResult.signal(
             RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_OVERSOLD, values);
       }
     } else {
       return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_NO_CROSSOVER, values);
+          RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_FLAT, values);
     }
   }
 }

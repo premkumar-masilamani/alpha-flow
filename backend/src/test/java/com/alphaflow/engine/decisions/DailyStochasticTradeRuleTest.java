@@ -66,14 +66,18 @@ class DailyStochasticTradeRuleTest {
   }
 
   @Test
-  void testNoCrossoverReturnsHold() {
-    TradeRuleResult stillAbove = rule.evaluate(contextWith(bar("55", "45"), bar("60", "50")));
-    assertEquals(TradeAction.HOLD, stillAbove.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_NO_CROSSOVER.name(), stillAbove.condition());
+  void testOngoingBullishAndBearishStatesAndFlat() {
+    TradeRuleResult bullish = rule.evaluate(contextWith(bar("55", "45"), bar("60", "50")));
+    assertEquals(TradeAction.BUY, bullish.action());
+    assertEquals(TradeRuleCondition.STOCHASTIC_BULLISH.name(), bullish.condition());
 
-    TradeRuleResult stillBelow = rule.evaluate(contextWith(bar("40", "50"), bar("42", "48")));
-    assertEquals(TradeAction.HOLD, stillBelow.action());
-    assertEquals(TradeRuleCondition.STOCHASTIC_NO_CROSSOVER.name(), stillBelow.condition());
+    TradeRuleResult bearish = rule.evaluate(contextWith(bar("40", "50"), bar("42", "48")));
+    assertEquals(TradeAction.SELL, bearish.action());
+    assertEquals(TradeRuleCondition.STOCHASTIC_BEARISH.name(), bearish.condition());
+
+    TradeRuleResult flat = rule.evaluate(contextWith(bar("40", "50"), bar("50", "50")));
+    assertEquals(TradeAction.HOLD, flat.action());
+    assertEquals(TradeRuleCondition.STOCHASTIC_FLAT.name(), flat.condition());
   }
 
   @Test

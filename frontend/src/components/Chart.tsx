@@ -851,8 +851,8 @@ const Chart: React.FC<ChartProps> = ({
                         console.error('Failed to set indicator line data:', err);
                     }
 
-                    // Read configured upperBand / lowerBand bounds from indicator_definitions params
-                    if (placement === 'oscillator') {
+                    // Read configured upperBand / lowerBand bounds once per oscillator (on primary line)
+                    if (placement === 'oscillator' && (output.name === 'value' || output.name === 'k')) {
                         const parsedParams: Record<string, number> = {};
                         if (series.params) {
                             for (const pair of series.params.split(',')) {
@@ -890,7 +890,7 @@ const Chart: React.FC<ChartProps> = ({
                         }
 
                         // Attach the shaded background primitive for RSI and Stochastic bounds
-                        if ((series.type === 'RSI' || series.type === 'STOCHASTIC') && (output.name === 'value' || output.name === 'k')) {
+                        if (series.type === 'RSI' || series.type === 'STOCHASTIC') {
                             if (upper !== undefined && upper !== null && lower !== undefined && lower !== null) {
                                 const bandColor = series.type === 'RSI'
                                     ? 'rgba(168, 85, 247, 0.1)' // RSI Purple with 10% opacity
