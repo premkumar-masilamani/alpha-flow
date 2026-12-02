@@ -1,6 +1,8 @@
 import React from 'react';
 import type { LatestTradeDecision, TradeAction } from '../services/api';
 
+type TradeDecisionRule = LatestTradeDecision['rules'][number];
+
 const RULE_LABELS: Record<string, string> = {
     WEEKLY_MACD: 'MACD (12, 26, 9) · Weekly',
     DAILY_STOCHASTIC: 'Stochastic (14, 3, 3) · Daily',
@@ -11,12 +13,14 @@ const RULE_LABELS: Record<string, string> = {
 
 const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_', 'EMA_', 'VOLUME_'];
 
+const SNAPSHOT_RULES = new Set(['DAILY_EMA', 'DAILY_VOLUME']);
+
 type MetricNumberFormat = 'decimal' | 'integer';
 
 interface MetricRowDef {
     label: string;
     currentKey: string;
-    previousKey: string;
+    previousKey?: string;
     format?: MetricNumberFormat;
 }
 
@@ -33,18 +37,13 @@ const RULE_METRIC_ROWS: Record<string, MetricRowDef[]> = {
         { label: 'RSI', currentKey: 'rsi', previousKey: 'prevRsi' },
     ],
     DAILY_EMA: [
-        { label: 'EMA 5', currentKey: 'emaFast', previousKey: 'prevEmaFast' },
-        { label: 'EMA 13', currentKey: 'emaMedium', previousKey: 'prevEmaMedium' },
-        { label: 'EMA 26', currentKey: 'emaSlow', previousKey: 'prevEmaSlow' },
+        { label: 'EMA 5', currentKey: 'emaFast' },
+        { label: 'EMA 13', currentKey: 'emaMedium' },
+        { label: 'EMA 26', currentKey: 'emaSlow' },
     ],
     DAILY_VOLUME: [
-        { label: 'Volume', currentKey: 'volume', previousKey: 'prevVolume', format: 'integer' },
-        {
-            label: 'Vol SMA 20',
-            currentKey: 'volumeSma',
-            previousKey: 'prevVolumeSma',
-            format: 'integer',
-        },
+        { label: 'Volume', currentKey: 'volume', format: 'integer' },
+        { label: 'Vol SMA 20', currentKey: 'volumeSma', format: 'integer' },
     ],
 };
 
@@ -103,18 +102,72 @@ interface ValueRow {
     previous: number | null;
     current: number | null;
     format: MetricNumberFormat;
+    highlight?: 'price' | 'heavy-volume' | 'light-volume';
 }
 
-const buildValueRows = (ruleName: string, values?: Record<string, number>): ValueRow[] => {
+const buildValueRows = (
+    ruleName: string,
+    values?: Record<string, number>,
+    currentPrice?: number | null
+): ValueRow[] => {
     if (!values || Object.keys(values).length === 0) {
         return [{ label: '—', previous: null, current: null, format: 'decimal' }];
+    }
+
+    if (ruleName === 'DAILY_EMA') {
+        const emaDefs = RULE_METRIC_ROWS.DAILY_EMA;
+        const rows: ValueRow[] = emaDefs.map((def) => ({
+            label: def.label,
+            previous: null,
+            current: def.currentKey in values ? Number(values[def.currentKey]) : null,
+            format: 'decimal',
+        }));
+        if (currentPrice !== undefined && currentPrice !== null && Number.isFinite(currentPrice)) {
+            rows.push({
+                label: 'Price',
+                previous: null,
+                current: Number(currentPrice),
+                format: 'decimal',
+                highlight: 'price',
+            });
+        }
+        return rows.sort((a, b) => (b.current ?? -Infinity) - (a.current ?? -Infinity));
+    }
+
+    if (ruleName === 'DAILY_VOLUME') {
+        const volume = 'volume' in values ? Number(values.volume) : null;
+        const volumeSma = 'volumeSma' in values ? Number(values.volumeSma) : null;
+        const volumeHighlight =
+            volume !== null && volumeSma !== null
+                ? volume > volumeSma
+                    ? 'heavy-volume'
+                    : 'light-volume'
+                : undefined;
+        return [
+            {
+                label: 'Volume',
+                previous: null,
+                current: volume,
+                format: 'integer',
+                highlight: volumeHighlight,
+            },
+            {
+                label: 'Vol SMA 20',
+                previous: null,
+                current: volumeSma,
+                format: 'integer',
+            },
+        ];
     }
 
     const definedRows = RULE_METRIC_ROWS[ruleName];
     if (definedRows) {
         return definedRows.map((def) => ({
             label: def.label,
-            previous: def.previousKey in values ? Number(values[def.previousKey]) : null,
+            previous:
+                def.previousKey && def.previousKey in values
+                    ? Number(values[def.previousKey])
+                    : null,
             current: def.currentKey in values ? Number(values[def.currentKey]) : null,
             format: def.format ?? 'decimal',
         }));
@@ -140,30 +193,155 @@ const formatMetricNumber = (
     return format === 'integer' ? Math.round(val).toLocaleString('en-US') : val.toFixed(2);
 };
 
-const currentDeltaClass = (previous: number | null, current: number | null): string => {
-    if (previous === null || current === null) {
-        return 'text-slate-200';
+const currentDeltaClass = (row: ValueRow, showPrevious: boolean): string => {
+    if (row.highlight === 'price') {
+        return 'text-blue-300';
     }
-    if (current > previous) {
+    if (row.highlight === 'heavy-volume') {
         return 'text-emerald-300';
     }
-    if (current < previous) {
+    if (row.highlight === 'light-volume') {
+        return 'text-slate-300';
+    }
+    if (!showPrevious || row.previous === null || row.current === null) {
+        return 'text-slate-200';
+    }
+    if (row.current > row.previous) {
+        return 'text-emerald-300';
+    }
+    if (row.current < row.previous) {
         return 'text-rose-300';
     }
     return 'text-slate-200';
 };
 
+interface RulesTableBlockProps {
+    rules: TradeDecisionRule[];
+    showPrevious: boolean;
+    currentPrice?: number | null;
+    testId: string;
+}
+
+const RulesTableBlock: React.FC<RulesTableBlockProps> = ({
+    rules,
+    showPrevious,
+    currentPrice,
+    testId,
+}) => (
+    <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/60">
+        <table data-testid={testId} className="w-full text-left text-xs border-collapse">
+            <thead>
+                <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 uppercase tracking-wider text-[11px]">
+                    <th className="py-2 px-3 font-semibold">Indicator</th>
+                    <th className="py-2 px-3 font-semibold">Values</th>
+                    <th className="py-2 px-3 font-semibold">Setup</th>
+                    <th className="py-2 px-3 font-semibold text-right">Decision</th>
+                </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+                {rules.map((rule) => {
+                    const valueRows = buildValueRows(rule.ruleName, rule.values, currentPrice);
+                    return (
+                        <tr
+                            key={rule.ruleName}
+                            className="hover:bg-slate-900/30 transition-colors align-middle"
+                        >
+                            <td className="py-2.5 px-3 font-semibold text-slate-200 whitespace-nowrap">
+                                {formatRuleName(rule.ruleName)}
+                            </td>
+                            <td className="py-2 px-3">
+                                <table
+                                    data-testid={`rule-values-table-${rule.ruleName}`}
+                                    className="w-full max-w-xs text-xs border border-slate-800/80 rounded-md overflow-hidden bg-slate-900/50"
+                                >
+                                    <thead>
+                                        <tr className="bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-800/80">
+                                            <th className="py-1 px-2.5 font-semibold">Value</th>
+                                            {showPrevious && (
+                                                <th className="py-1 px-2.5 font-semibold text-right">
+                                                    Previous
+                                                </th>
+                                            )}
+                                            <th className="py-1 px-2.5 font-semibold text-right">
+                                                Current
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-800/60">
+                                        {valueRows.map((row) => (
+                                            <tr
+                                                key={row.label}
+                                                className={
+                                                    row.highlight === 'price'
+                                                        ? 'bg-blue-950/35'
+                                                        : undefined
+                                                }
+                                            >
+                                                <td
+                                                    className={`py-1.5 px-2.5 font-medium whitespace-nowrap ${
+                                                        row.highlight === 'price'
+                                                            ? 'text-blue-300 font-semibold'
+                                                            : 'text-slate-300'
+                                                    }`}
+                                                >
+                                                    {row.label}
+                                                </td>
+                                                {showPrevious && (
+                                                    <td className="py-1.5 px-2.5 font-mono text-right text-slate-400">
+                                                        {formatMetricNumber(
+                                                            row.previous,
+                                                            row.format
+                                                        )}
+                                                    </td>
+                                                )}
+                                                <td
+                                                    className={`py-1.5 px-2.5 font-mono font-semibold text-right ${currentDeltaClass(row, showPrevious)}`}
+                                                >
+                                                    {formatMetricNumber(row.current, row.format)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
+                                {formatCondition(rule.condition)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                <span
+                                    className={`inline-block px-2.5 py-1 rounded border font-bold font-mono text-[11px] ${ROW_DECISION_BADGE_STYLES[rule.action]}`}
+                                >
+                                    {rule.action}
+                                </span>
+                            </td>
+                        </tr>
+                    );
+                })}
+            </tbody>
+        </table>
+    </div>
+);
+
 export interface TradeDecisionCardProps {
     decision: LatestTradeDecision | null;
+    currentPrice?: number | null;
     loading?: boolean;
     error?: string | null;
 }
 
 export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
     decision,
+    currentPrice = null,
     loading = false,
     error = null,
 }) => {
+    const leftRules = decision
+        ? decision.rules.filter((rule) => !SNAPSHOT_RULES.has(rule.ruleName))
+        : [];
+    const rightRules = decision
+        ? decision.rules.filter((rule) => SNAPSHOT_RULES.has(rule.ruleName))
+        : [];
+
     return (
         <div
             data-testid="trade-decision-section"
@@ -195,90 +373,27 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
                     No trade decision rules available.
                 </div>
             ) : (
-                <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/60">
-                    <table
-                        data-testid="trade-decision-rules-table"
-                        className="w-full text-left text-xs border-collapse"
-                    >
-                        <thead>
-                            <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 uppercase tracking-wider text-[11px]">
-                                <th className="py-2 px-3 font-semibold w-52">Indicator</th>
-                                <th className="py-2 px-3 font-semibold">Values</th>
-                                <th className="py-2 px-3 font-semibold w-44">Setup</th>
-                                <th className="py-2 px-3 font-semibold text-right w-28">
-                                    Decision
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/70">
-                            {decision.rules.map((rule) => {
-                                const valueRows = buildValueRows(rule.ruleName, rule.values);
-                                return (
-                                    <tr
-                                        key={rule.ruleName}
-                                        className="hover:bg-slate-900/30 transition-colors align-middle"
-                                    >
-                                        <td className="py-2.5 px-3 font-semibold text-slate-200 whitespace-nowrap">
-                                            {formatRuleName(rule.ruleName)}
-                                        </td>
-                                        <td className="py-2 px-3">
-                                            <table
-                                                data-testid={`rule-values-table-${rule.ruleName}`}
-                                                className="w-full max-w-md text-xs border border-slate-800/80 rounded-md overflow-hidden bg-slate-900/50"
-                                            >
-                                                <thead>
-                                                    <tr className="bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-800/80">
-                                                        <th className="py-1 px-2.5 font-semibold w-24">
-                                                            Value
-                                                        </th>
-                                                        <th className="py-1 px-2.5 font-semibold text-right w-24">
-                                                            Previous
-                                                        </th>
-                                                        <th className="py-1 px-2.5 font-semibold text-right w-24">
-                                                            Current
-                                                        </th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody className="divide-y divide-slate-800/60">
-                                                    {valueRows.map((row) => (
-                                                        <tr key={row.label}>
-                                                            <td className="py-1.5 px-2.5 font-medium text-slate-300">
-                                                                {row.label}
-                                                            </td>
-                                                            <td className="py-1.5 px-2.5 font-mono text-right text-slate-400">
-                                                                {formatMetricNumber(
-                                                                    row.previous,
-                                                                    row.format
-                                                                )}
-                                                            </td>
-                                                            <td
-                                                                className={`py-1.5 px-2.5 font-mono font-semibold text-right ${currentDeltaClass(row.previous, row.current)}`}
-                                                            >
-                                                                {formatMetricNumber(
-                                                                    row.current,
-                                                                    row.format
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </td>
-                                        <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
-                                            {formatCondition(rule.condition)}
-                                        </td>
-                                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                            <span
-                                                className={`inline-block px-2.5 py-1 rounded border font-bold font-mono text-[11px] ${ROW_DECISION_BADGE_STYLES[rule.action]}`}
-                                            >
-                                                {rule.action}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
+                <div
+                    data-testid="trade-decision-rules-grid"
+                    className={`grid grid-cols-1 gap-4 items-start ${
+                        leftRules.length > 0 && rightRules.length > 0 ? 'xl:grid-cols-2' : ''
+                    }`}
+                >
+                    {leftRules.length > 0 && (
+                        <RulesTableBlock
+                            rules={leftRules}
+                            showPrevious={true}
+                            testId="trade-decision-rules-table-left"
+                        />
+                    )}
+                    {rightRules.length > 0 && (
+                        <RulesTableBlock
+                            rules={rightRules}
+                            showPrevious={false}
+                            currentPrice={currentPrice}
+                            testId="trade-decision-rules-table-right"
+                        />
+                    )}
                 </div>
             )}
         </div>

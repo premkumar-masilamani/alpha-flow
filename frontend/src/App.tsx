@@ -1170,6 +1170,7 @@ function App() {
         {/* Trade Decision Card */}
         <TradeDecisionCard
           decision={latestTradeDecision}
+          currentPrice={candle.close}
           loading={tradeDecisionLoading}
           error={tradeDecisionError}
         />

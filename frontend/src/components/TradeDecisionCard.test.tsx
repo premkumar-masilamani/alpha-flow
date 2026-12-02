@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import TradeDecisionCard from './TradeDecisionCard';
 import TradeDecisionBadge from './TradeDecisionBadge';
@@ -33,9 +33,10 @@ describe('TradeDecisionBadge Component', () => {
 });
 
 describe('TradeDecisionCard Component', () => {
-    it('renders right-aligned date badge, value tables, and plain setup column', () => {
+    it('splits momentum rules on the left (with Previous) and EMA/Volume on the right (without Previous, with Price sorted among EMAs)', () => {
         render(
             <TradeDecisionCard
+                currentPrice={107.25}
                 decision={{
                     date: '2026-11-30',
                     decision: 'BUY',
@@ -90,58 +91,53 @@ describe('TradeDecisionCard Component', () => {
         expect(screen.getByText('Trade Decision')).toBeInTheDocument();
         expect(screen.getByTestId('trade-decision-date')).toHaveTextContent('MON, NOV 30, 2026');
 
-        const mainTable = screen.getByTestId('trade-decision-rules-table');
-        expect(mainTable).toHaveTextContent('Indicator');
-        expect(mainTable).toHaveTextContent('Values');
-        expect(mainTable).toHaveTextContent('Setup');
-        expect(mainTable).toHaveTextContent('Decision');
+        // Both blocks have all four columns: Indicator, Values, Setup, Decision
+        const leftTable = screen.getByTestId('trade-decision-rules-table-left');
+        const rightTable = screen.getByTestId('trade-decision-rules-table-right');
+        for (const table of [leftTable, rightTable]) {
+            expect(table).toHaveTextContent('Indicator');
+            expect(table).toHaveTextContent('Values');
+            expect(table).toHaveTextContent('Setup');
+            expect(table).toHaveTextContent('Decision');
+        }
+
+        // Left block: MACD, Stochastic, RSI with Previous & Current columns
+        expect(leftTable).toHaveTextContent('MACD (12, 26, 9) · Weekly');
+        expect(leftTable).toHaveTextContent('Stochastic (14, 3, 3) · Daily');
+        expect(leftTable).toHaveTextContent('RSI (14) · Daily');
         expect(screen.getAllByText('Positive Crossover')).toHaveLength(2);
         expect(screen.getByText('Uptick')).toBeInTheDocument();
-        expect(screen.getByText('Bullish Alignment')).toBeInTheDocument();
-        expect(screen.getByText('Green Heavy')).toBeInTheDocument();
 
         const macdTable = screen.getByTestId('rule-values-table-WEEKLY_MACD');
-        expect(macdTable).toHaveTextContent('Value');
         expect(macdTable).toHaveTextContent('Previous');
         expect(macdTable).toHaveTextContent('Current');
-        expect(macdTable).toHaveTextContent('MACD');
         expect(macdTable).toHaveTextContent('9.80');
         expect(macdTable).toHaveTextContent('12.34');
-        expect(macdTable).toHaveTextContent('Signal');
-        expect(macdTable).toHaveTextContent('10.00');
-        expect(macdTable).toHaveTextContent('10.12');
 
-        const stochTable = screen.getByTestId('rule-values-table-DAILY_STOCHASTIC');
-        expect(stochTable).toHaveTextContent('%K');
-        expect(stochTable).toHaveTextContent('55.40');
-        expect(stochTable).toHaveTextContent('64.20');
-        expect(stochTable).toHaveTextContent('%D');
-        expect(stochTable).toHaveTextContent('57.20');
-        expect(stochTable).toHaveTextContent('58.10');
+        // Right block: EMA & Volume without Previous column
+        expect(rightTable).toHaveTextContent('EMA (5, 13, 26) · Daily');
+        expect(rightTable).toHaveTextContent('Volume (SMA 20) · Daily');
+        expect(rightTable).toHaveTextContent('Bullish Alignment');
+        expect(rightTable).toHaveTextContent('Green Heavy');
+        expect(rightTable).not.toHaveTextContent('Previous');
 
-        const rsiTable = screen.getByTestId('rule-values-table-DAILY_RSI');
-        expect(rsiTable).toHaveTextContent('RSI');
-        expect(rsiTable).toHaveTextContent('57.80');
-        expect(rsiTable).toHaveTextContent('61.45');
-
+        // EMA mini-table lists Price (107.25) sorted descending among EMA 5 (110.50), EMA 13 (105.10), EMA 26 (100.25)
         const emaTable = screen.getByTestId('rule-values-table-DAILY_EMA');
-        expect(emaTable).toHaveTextContent('EMA 5');
-        expect(emaTable).toHaveTextContent('108.20');
-        expect(emaTable).toHaveTextContent('110.50');
-        expect(emaTable).toHaveTextContent('EMA 13');
-        expect(emaTable).toHaveTextContent('104.00');
-        expect(emaTable).toHaveTextContent('105.10');
-        expect(emaTable).toHaveTextContent('EMA 26');
-        expect(emaTable).toHaveTextContent('99.80');
-        expect(emaTable).toHaveTextContent('100.25');
+        const emaRows = within(emaTable).getAllByRole('row').slice(1);
+        expect(emaRows.map((row) => row.textContent)).toEqual([
+            'EMA 5110.50',
+            'Price107.25',
+            'EMA 13105.10',
+            'EMA 26100.25',
+        ]);
 
+        // Volume mini-table lists current Volume & Vol SMA 20 without Previous values
         const volumeTable = screen.getByTestId('rule-values-table-DAILY_VOLUME');
         expect(volumeTable).toHaveTextContent('Volume');
-        expect(volumeTable).toHaveTextContent('1,400,000');
         expect(volumeTable).toHaveTextContent('2,500,000');
         expect(volumeTable).toHaveTextContent('Vol SMA 20');
-        expect(volumeTable).toHaveTextContent('1,550,000');
         expect(volumeTable).toHaveTextContent('1,600,000');
+        expect(volumeTable).not.toHaveTextContent('1,400,000');
     });
 
     it('renders loading, empty, and error states gracefully', () => {
