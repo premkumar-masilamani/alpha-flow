@@ -79,12 +79,22 @@ public class DailyStochasticTradeRule implements TradeRule {
             TradeRuleValueKey.PREV_D.getValue(), previousD);
 
     int currentDiff = currentK.compareTo(currentD);
-    if (currentDiff > 0 && currentK.compareTo(upperBand) < 0) {
-      return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.BUY, TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER, values);
-    } else if (currentDiff < 0 && currentK.compareTo(lowerBand) > 0) {
-      return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.SELL, TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER, values);
+    if (currentDiff > 0) {
+      if (currentK.compareTo(upperBand) < 0) {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.BUY, TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER, values);
+      } else {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_OVERBOUGHT, values);
+      }
+    } else if (currentDiff < 0) {
+      if (currentK.compareTo(lowerBand) > 0) {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.SELL, TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER, values);
+      } else {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_OVERSOLD, values);
+      }
     } else {
       return TradeRuleResult.hold(RULE_NAME, values);
     }

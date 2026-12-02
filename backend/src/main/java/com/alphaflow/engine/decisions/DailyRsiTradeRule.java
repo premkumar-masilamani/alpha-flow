@@ -63,11 +63,22 @@ public class DailyRsiTradeRule implements TradeRule {
             TradeRuleValueKey.PREV_RSI.getValue(), previousRsi);
 
     int slope = currentRsi.compareTo(previousRsi);
-    if (slope > 0 && currentRsi.compareTo(upperBand) < 0) {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, TradeRuleCondition.RSI_UPTICK, values);
-    } else if (slope < 0 && currentRsi.compareTo(lowerBand) > 0) {
-      return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.SELL, TradeRuleCondition.RSI_DOWNTICK, values);
+    if (slope > 0) {
+      if (currentRsi.compareTo(upperBand) < 0) {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.BUY, TradeRuleCondition.RSI_UPTICK, values);
+      } else {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.RSI_OVERBOUGHT, values);
+      }
+    } else if (slope < 0) {
+      if (currentRsi.compareTo(lowerBand) > 0) {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.SELL, TradeRuleCondition.RSI_DOWNTICK, values);
+      } else {
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.RSI_OVERSOLD, values);
+      }
     } else {
       return TradeRuleResult.hold(RULE_NAME, values);
     }

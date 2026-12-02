@@ -58,16 +58,16 @@ class DailyStochasticTradeRuleTest {
   }
 
   @Test
-  void testOverboughtOversoldAndEqualReturnDefaultHoldWithNullCondition() {
+  void testOverboughtOversoldAndEqualReturnHoldWithExpectedCondition() {
     TradeRuleResult overbought = rule.evaluate(contextWith(bar("79", "79"), bar("80", "79")));
     assertTrue(overbought.sufficientData());
     assertEquals(TradeAction.HOLD, overbought.action());
-    assertNull(overbought.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_OVERBOUGHT.name(), overbought.condition());
 
     TradeRuleResult oversold = rule.evaluate(contextWith(bar("21", "21"), bar("20", "21")));
     assertTrue(oversold.sufficientData());
     assertEquals(TradeAction.HOLD, oversold.action());
-    assertNull(oversold.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_OVERSOLD.name(), oversold.condition());
 
     TradeRuleResult equal = rule.evaluate(contextWith(bar("40", "50"), bar("50", "50")));
     assertTrue(equal.sufficientData());

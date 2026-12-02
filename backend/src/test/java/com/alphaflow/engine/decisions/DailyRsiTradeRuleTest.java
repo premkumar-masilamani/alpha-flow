@@ -48,16 +48,16 @@ class DailyRsiTradeRuleTest {
   }
 
   @Test
-  void testOverboughtOversoldAndFlatReturnDefaultHoldWithNullCondition() {
+  void testOverboughtOversoldAndFlatReturnHoldWithExpectedCondition() {
     TradeRuleResult overbought = rule.evaluate(contextWith(bar("68"), bar("70")));
     assertTrue(overbought.sufficientData());
     assertEquals(TradeAction.HOLD, overbought.action());
-    assertNull(overbought.condition());
+    assertEquals(TradeRuleCondition.RSI_OVERBOUGHT.name(), overbought.condition());
 
     TradeRuleResult oversold = rule.evaluate(contextWith(bar("32"), bar("30")));
     assertTrue(oversold.sufficientData());
     assertEquals(TradeAction.HOLD, oversold.action());
-    assertNull(oversold.condition());
+    assertEquals(TradeRuleCondition.RSI_OVERSOLD.name(), oversold.condition());
 
     TradeRuleResult flat = rule.evaluate(contextWith(bar("50"), bar("50")));
     assertTrue(flat.sufficientData());
