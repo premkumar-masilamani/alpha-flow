@@ -1,6 +1,6 @@
 package com.alphaflow.engine.decisions;
 
-import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * Resolved database IDs and oscillator band thresholds sourced from {@code indicator_definitions}
@@ -10,7 +10,19 @@ public record TradeDecisionIndicatorIds(
     Long macdDefinitionId,
     Long stochasticDefinitionId,
     Long rsiDefinitionId,
-    BigDecimal stochasticUpperBand,
-    BigDecimal stochasticLowerBand,
-    BigDecimal rsiUpperBand,
-    BigDecimal rsiLowerBand) {}
+    Long emaFastDefinitionId,
+    Long emaMediumDefinitionId,
+    Long emaSlowDefinitionId,
+    Long volumeSmaDefinitionId,
+    OscillatorBands oscillatorBands) {
+
+  public List<Long> dailyDefinitionIds() {
+    return List.of(
+        stochasticDefinitionId,
+        rsiDefinitionId,
+        emaFastDefinitionId,
+        emaMediumDefinitionId,
+        emaSlowDefinitionId,
+        volumeSmaDefinitionId);
+  }
+}

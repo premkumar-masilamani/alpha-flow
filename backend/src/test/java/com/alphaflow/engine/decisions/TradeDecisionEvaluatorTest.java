@@ -23,10 +23,14 @@ class TradeDecisionEvaluatorTest {
           List.of(),
           List.of(),
           List.of(),
-          new BigDecimal("80"),
-          new BigDecimal("20"),
-          new BigDecimal("70"),
-          new BigDecimal("30"));
+          EmaSeriesWindow.empty(),
+          List.of(),
+          List.of(),
+          new OscillatorBands(
+              new BigDecimal("80"),
+              new BigDecimal("20"),
+              new BigDecimal("70"),
+              new BigDecimal("30")));
 
   @Test
   void testConstructorRejectsNullOrEmptyRules() {

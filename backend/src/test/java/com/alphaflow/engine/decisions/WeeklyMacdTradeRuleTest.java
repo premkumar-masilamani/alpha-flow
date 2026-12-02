@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Test;
 class WeeklyMacdTradeRuleTest {
 
   private static final LocalDate EVAL_DATE = LocalDate.of(2026, 11, 27);
+  private static final OscillatorBands DEFAULT_BANDS =
+      new OscillatorBands(
+          new BigDecimal("80"), new BigDecimal("20"), new BigDecimal("70"), new BigDecimal("30"));
   private final WeeklyMacdTradeRule rule = new WeeklyMacdTradeRule();
 
   @Test
@@ -79,10 +82,10 @@ class WeeklyMacdTradeRuleTest {
             List.of(bar("1.2", "1.1")),
             List.of(),
             List.of(),
-            new BigDecimal("80"),
-            new BigDecimal("20"),
-            new BigDecimal("70"),
-            new BigDecimal("30"));
+            EmaSeriesWindow.empty(),
+            List.of(),
+            List.of(),
+            DEFAULT_BANDS);
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
     String signalKey = IndicatorValueKey.SIGNAL.getValue();
@@ -108,10 +111,10 @@ class WeeklyMacdTradeRuleTest {
         List.of(previous, current),
         List.of(),
         List.of(),
-        new BigDecimal("80"),
-        new BigDecimal("20"),
-        new BigDecimal("70"),
-        new BigDecimal("30"));
+        EmaSeriesWindow.empty(),
+        List.of(),
+        List.of(),
+        DEFAULT_BANDS);
   }
 
   private Map<String, BigDecimal> bar(String macd, String signal) {

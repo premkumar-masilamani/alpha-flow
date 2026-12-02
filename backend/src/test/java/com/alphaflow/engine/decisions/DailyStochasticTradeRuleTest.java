@@ -18,10 +18,9 @@ import org.junit.jupiter.api.Test;
 class DailyStochasticTradeRuleTest {
 
   private static final LocalDate EVAL_DATE = LocalDate.of(2026, 11, 27);
-  private static final BigDecimal STOCH_UPPER = new BigDecimal("80");
-  private static final BigDecimal STOCH_LOWER = new BigDecimal("20");
-  private static final BigDecimal RSI_UPPER = new BigDecimal("70");
-  private static final BigDecimal RSI_LOWER = new BigDecimal("30");
+  private static final OscillatorBands DEFAULT_BANDS =
+      new OscillatorBands(
+          new BigDecimal("80"), new BigDecimal("20"), new BigDecimal("70"), new BigDecimal("30"));
 
   private final DailyStochasticTradeRule rule = new DailyStochasticTradeRule();
 
@@ -84,10 +83,10 @@ class DailyStochasticTradeRuleTest {
             List.of(),
             List.of(bar("50", "45")),
             List.of(),
-            STOCH_UPPER,
-            STOCH_LOWER,
-            RSI_UPPER,
-            RSI_LOWER);
+            EmaSeriesWindow.empty(),
+            List.of(),
+            List.of(),
+            DEFAULT_BANDS);
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
     String fastKey = IndicatorValueKey.K.getValue();
@@ -113,10 +112,10 @@ class DailyStochasticTradeRuleTest {
         List.of(),
         List.of(previous, current),
         List.of(),
-        STOCH_UPPER,
-        STOCH_LOWER,
-        RSI_UPPER,
-        RSI_LOWER);
+        EmaSeriesWindow.empty(),
+        List.of(),
+        List.of(),
+        DEFAULT_BANDS);
   }
 
   private Map<String, BigDecimal> bar(String fastVal, String slowVal) {

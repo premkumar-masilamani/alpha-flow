@@ -2,18 +2,22 @@ package com.alphaflow.engine.calculators;
 
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
+import com.alphaflow.engine.decisions.DailyCandleSnapshot;
 import com.alphaflow.engine.decisions.TradeDecisionContext;
 import com.alphaflow.engine.decisions.TradeDecisionContextBuilder;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
 import com.alphaflow.engine.decisions.TradeDecisionIndicatorIds;
+import com.alphaflow.engine.decisions.TradeDecisionSeriesBundle;
 import com.alphaflow.engine.pipeline.PipelineJob;
 import com.alphaflow.persistence.entities.DailyIndicator;
+import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.TradeRuleDetail;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
+import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
 import java.math.BigDecimal;
@@ -37,8 +41,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Pipeline job evaluating Weekly MACD, Daily Stochastic, and Daily RSI per ticker per day to
- * persist incremental daily trade decisions ({@code BUY} / {@code SELL} / {@code HOLD}).
+ * Pipeline job evaluating Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA alignment, and Daily
+ * Volume per ticker per day to persist incremental daily trade decisions ({@code BUY} / {@code
+ * SELL} / {@code HOLD}).
  */
 @Component
 @Slf4j
@@ -53,6 +58,7 @@ public class TradeDecisionCalculator implements PipelineJob {
   private final DailyTradeDecisionRepository dailyTradeDecisionRepository;
   private final DailyIndicatorRepository dailyIndicatorRepository;
   private final WeeklyIndicatorRepository weeklyIndicatorRepository;
+  private final DailyPriceRepository dailyPriceRepository;
   private final IndicatorDefinitions indicatorDefinitions;
   private final TradeDecisionEvaluator tradeDecisionEvaluator;
 
@@ -62,11 +68,13 @@ public class TradeDecisionCalculator implements PipelineJob {
       DailyTradeDecisionRepository dailyTradeDecisionRepository,
       DailyIndicatorRepository dailyIndicatorRepository,
       WeeklyIndicatorRepository weeklyIndicatorRepository,
+      DailyPriceRepository dailyPriceRepository,
       IndicatorDefinitions indicatorDefinitions,
       TradeDecisionEvaluator tradeDecisionEvaluator) {
     this.dailyTradeDecisionRepository = dailyTradeDecisionRepository;
     this.dailyIndicatorRepository = dailyIndicatorRepository;
     this.weeklyIndicatorRepository = weeklyIndicatorRepository;
+    this.dailyPriceRepository = dailyPriceRepository;
     this.indicatorDefinitions = indicatorDefinitions;
     this.tradeDecisionEvaluator = tradeDecisionEvaluator;
   }
@@ -119,31 +127,8 @@ public class TradeDecisionCalculator implements PipelineJob {
             ? lastComputedDate.minusWeeks(WEEKLY_LOOKBACK_BUFFER_WEEKS)
             : MIN_HISTORY_DATE;
 
-    List<DailyIndicator> dailyIndicators =
-        dailyIndicatorRepository.findSeriesBetween(
-            ticker,
-            List.of(indicatorIds.stochasticDefinitionId(), indicatorIds.rsiDefinitionId()),
-            dailyFromDate,
-            MAX_HISTORY_DATE);
-
-    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyStochasticByDate = new TreeMap<>();
-    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyRsiByDate = new TreeMap<>();
-    for (DailyIndicator indicator : dailyIndicators) {
-      Long definitionId = indicator.getIndicatorDefinition().getIndicatorDefinitionId();
-      if (definitionId.equals(indicatorIds.stochasticDefinitionId())) {
-        dailyStochasticByDate.put(indicator.getPriceDate(), indicator.getValues());
-      } else {
-        dailyRsiByDate.put(indicator.getPriceDate(), indicator.getValues());
-      }
-    }
-
-    List<WeeklyIndicator> weeklyMacdIndicators =
-        weeklyIndicatorRepository.findSeriesBetween(
-            ticker, List.of(indicatorIds.macdDefinitionId()), weeklyFromDate, MAX_HISTORY_DATE);
-    NavigableMap<LocalDate, Map<String, BigDecimal>> weeklyMacdByDate = new TreeMap<>();
-    for (WeeklyIndicator indicator : weeklyMacdIndicators) {
-      weeklyMacdByDate.put(indicator.getPriceDate(), indicator.getValues());
-    }
+    TradeDecisionSeriesBundle series =
+        loadSeriesBundle(ticker, indicatorIds, dailyFromDate, weeklyFromDate);
 
     List<DailyTradeDecision> decisionsToSave = new ArrayList<>();
 
@@ -151,25 +136,18 @@ public class TradeDecisionCalculator implements PipelineJob {
       LocalDate latestWeekMonday =
           lastComputedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
       if (PipelineGating.isInProgressTradingWeek(latestWeekMonday, today)) {
-        refreshInProgressDecision(
-            latestDecision,
-            indicatorIds,
-            weeklyMacdByDate,
-            dailyStochasticByDate,
-            dailyRsiByDate,
-            decisionsToSave);
+        refreshInProgressDecision(latestDecision, indicatorIds, series, decisionsToSave);
       }
     }
 
     NavigableSet<LocalDate> candidateDates =
         (lastComputedDate != null)
-            ? dailyStochasticByDate.navigableKeySet().tailSet(lastComputedDate, false)
-            : dailyStochasticByDate.navigableKeySet();
+            ? series.dailyStochasticByDate().navigableKeySet().tailSet(lastComputedDate, false)
+            : series.dailyStochasticByDate().navigableKeySet();
 
     for (LocalDate evaluationDate : candidateDates) {
       TradeDecisionContext context =
-          TradeDecisionContextBuilder.buildContext(
-              evaluationDate, indicatorIds, weeklyMacdByDate, dailyStochasticByDate, dailyRsiByDate);
+          TradeDecisionContextBuilder.buildContext(evaluationDate, indicatorIds, series);
       Optional<TradeDecisionEvaluation> evaluation = tradeDecisionEvaluator.evaluate(context);
       if (evaluation.isPresent()) {
         decisionsToSave.add(
@@ -199,20 +177,74 @@ public class TradeDecisionCalculator implements PipelineJob {
     }
   }
 
+  private TradeDecisionSeriesBundle loadSeriesBundle(
+      Ticker ticker,
+      TradeDecisionIndicatorIds indicatorIds,
+      LocalDate dailyFromDate,
+      LocalDate weeklyFromDate) {
+    List<DailyIndicator> dailyIndicators =
+        dailyIndicatorRepository.findSeriesBetween(
+            ticker, indicatorIds.dailyDefinitionIds(), dailyFromDate, MAX_HISTORY_DATE);
+
+    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyStochasticByDate = new TreeMap<>();
+    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyRsiByDate = new TreeMap<>();
+    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyEmaFastByDate = new TreeMap<>();
+    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyEmaMediumByDate = new TreeMap<>();
+    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyEmaSlowByDate = new TreeMap<>();
+    NavigableMap<LocalDate, Map<String, BigDecimal>> dailyVolumeSmaByDate = new TreeMap<>();
+
+    Map<Long, NavigableMap<LocalDate, Map<String, BigDecimal>>> dailyMapsByDefinition =
+        Map.of(
+            indicatorIds.stochasticDefinitionId(), dailyStochasticByDate,
+            indicatorIds.rsiDefinitionId(), dailyRsiByDate,
+            indicatorIds.emaFastDefinitionId(), dailyEmaFastByDate,
+            indicatorIds.emaMediumDefinitionId(), dailyEmaMediumByDate,
+            indicatorIds.emaSlowDefinitionId(), dailyEmaSlowByDate,
+            indicatorIds.volumeSmaDefinitionId(), dailyVolumeSmaByDate);
+
+    for (DailyIndicator indicator : dailyIndicators) {
+      Long definitionId = indicator.getIndicatorDefinition().getIndicatorDefinitionId();
+      Objects.requireNonNull(dailyMapsByDefinition.get(definitionId))
+          .put(indicator.getPriceDate(), indicator.getValues());
+    }
+
+    List<WeeklyIndicator> weeklyMacdIndicators =
+        weeklyIndicatorRepository.findSeriesBetween(
+            ticker, List.of(indicatorIds.macdDefinitionId()), weeklyFromDate, MAX_HISTORY_DATE);
+    NavigableMap<LocalDate, Map<String, BigDecimal>> weeklyMacdByDate = new TreeMap<>();
+    for (WeeklyIndicator indicator : weeklyMacdIndicators) {
+      weeklyMacdByDate.put(indicator.getPriceDate(), indicator.getValues());
+    }
+
+    List<DailyPrice> dailyPrices =
+        dailyPriceRepository.findByTickerAndPriceDateGreaterThanEqualOrderByPriceDateAsc(
+            ticker, dailyFromDate);
+    NavigableMap<LocalDate, DailyCandleSnapshot> dailyCandlesByDate = new TreeMap<>();
+    for (DailyPrice price : dailyPrices) {
+      dailyCandlesByDate.put(
+          price.getPriceDate(),
+          new DailyCandleSnapshot(price.getPriceOpen(), price.getPriceClose(), price.getVolume()));
+    }
+
+    return new TradeDecisionSeriesBundle(
+        weeklyMacdByDate,
+        dailyStochasticByDate,
+        dailyRsiByDate,
+        dailyEmaFastByDate,
+        dailyEmaMediumByDate,
+        dailyEmaSlowByDate,
+        dailyVolumeSmaByDate,
+        dailyCandlesByDate);
+  }
+
   private void refreshInProgressDecision(
       DailyTradeDecision latestDecision,
       TradeDecisionIndicatorIds indicatorIds,
-      NavigableMap<LocalDate, Map<String, BigDecimal>> weeklyMacdByDate,
-      NavigableMap<LocalDate, Map<String, BigDecimal>> dailyStochasticByDate,
-      NavigableMap<LocalDate, Map<String, BigDecimal>> dailyRsiByDate,
+      TradeDecisionSeriesBundle series,
       List<DailyTradeDecision> decisionsToSave) {
     TradeDecisionContext context =
         TradeDecisionContextBuilder.buildContext(
-            latestDecision.getPriceDate(),
-            indicatorIds,
-            weeklyMacdByDate,
-            dailyStochasticByDate,
-            dailyRsiByDate);
+            latestDecision.getPriceDate(), indicatorIds, series);
     Optional<TradeDecisionEvaluation> evaluation = tradeDecisionEvaluator.evaluate(context);
     if (evaluation.isPresent()) {
       List<TradeRuleDetail> updatedDetails = toRuleDetails(evaluation.get());

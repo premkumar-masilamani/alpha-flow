@@ -16,6 +16,7 @@ import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
+import com.alphaflow.engine.decisions.OscillatorBands;
 import com.alphaflow.engine.decisions.TradeDecisionContext;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
@@ -23,6 +24,7 @@ import com.alphaflow.engine.decisions.TradeDecisionIndicatorIds;
 import com.alphaflow.engine.decisions.TradeRuleResult;
 import com.alphaflow.engine.decisions.WeeklyMacdTradeRule;
 import com.alphaflow.persistence.entities.DailyIndicator;
+import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.Ticker;
@@ -32,6 +34,7 @@ import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
+import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
 import java.math.BigDecimal;
@@ -49,6 +52,7 @@ class TradeDecisionCalculatorTest {
   private DailyTradeDecisionRepository dailyTradeDecisionRepository;
   private DailyIndicatorRepository dailyIndicatorRepository;
   private WeeklyIndicatorRepository weeklyIndicatorRepository;
+  private DailyPriceRepository dailyPriceRepository;
   private IndicatorDefinitions indicatorDefinitions;
   private TradeDecisionEvaluator tradeDecisionEvaluator;
   private TradeDecisionCalculator calculator;
@@ -57,6 +61,10 @@ class TradeDecisionCalculatorTest {
   private IndicatorDefinition macdDef;
   private IndicatorDefinition stochDef;
   private IndicatorDefinition rsiDef;
+  private IndicatorDefinition emaFastDef;
+  private IndicatorDefinition emaMediumDef;
+  private IndicatorDefinition emaSlowDef;
+  private IndicatorDefinition volumeSmaDef;
   private TradeDecisionIndicatorIds indicatorIds;
 
   @BeforeEach
@@ -64,6 +72,7 @@ class TradeDecisionCalculatorTest {
     dailyTradeDecisionRepository = mock(DailyTradeDecisionRepository.class);
     dailyIndicatorRepository = mock(DailyIndicatorRepository.class);
     weeklyIndicatorRepository = mock(WeeklyIndicatorRepository.class);
+    dailyPriceRepository = mock(DailyPriceRepository.class);
     indicatorDefinitions = mock(IndicatorDefinitions.class);
     tradeDecisionEvaluator = mock(TradeDecisionEvaluator.class);
 
@@ -72,6 +81,7 @@ class TradeDecisionCalculatorTest {
             dailyTradeDecisionRepository,
             dailyIndicatorRepository,
             weeklyIndicatorRepository,
+            dailyPriceRepository,
             indicatorDefinitions,
             tradeDecisionEvaluator);
 
@@ -122,18 +132,46 @@ class TradeDecisionCalculatorTest {
                     IndicatorParamKey.LOWER_BAND.getValue(),
                     30))
             .build();
+    emaFastDef =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(41L)
+            .indicatorType(IndicatorType.EMA)
+            .source(PriceSource.CLOSE)
+            .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 5))
+            .build();
+    emaMediumDef =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(42L)
+            .indicatorType(IndicatorType.EMA)
+            .source(PriceSource.CLOSE)
+            .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 13))
+            .build();
+    emaSlowDef =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(43L)
+            .indicatorType(IndicatorType.EMA)
+            .source(PriceSource.CLOSE)
+            .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 26))
+            .build();
+    volumeSmaDef =
+        IndicatorDefinition.builder()
+            .indicatorDefinitionId(50L)
+            .indicatorType(IndicatorType.SMA)
+            .source(PriceSource.VOLUME)
+            .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 20))
+            .build();
 
-    indicatorIds =
-        new TradeDecisionIndicatorIds(
-            10L,
-            20L,
-            30L,
-            new BigDecimal("80"),
-            new BigDecimal("20"),
-            new BigDecimal("70"),
-            new BigDecimal("30"));
+    OscillatorBands bands =
+        new OscillatorBands(
+            new BigDecimal("80"), new BigDecimal("20"), new BigDecimal("70"), new BigDecimal("30"));
+    indicatorIds = new TradeDecisionIndicatorIds(10L, 20L, 30L, 41L, 42L, 43L, 50L, bands);
 
-    when(indicatorDefinitions.getDefinitions()).thenReturn(List.of(macdDef, stochDef, rsiDef));
+    when(indicatorDefinitions.getDefinitions())
+        .thenReturn(
+            List.of(macdDef, stochDef, rsiDef, emaFastDef, emaMediumDef, emaSlowDef, volumeSmaDef));
+    when(dailyPriceRepository.findByTickerAndPriceDateGreaterThanEqualOrderByPriceDateAsc(
+            eq(ticker), any(LocalDate.class)))
+        .thenReturn(List.of());
   }
 
   @Test
@@ -179,6 +217,34 @@ class TradeDecisionCalculatorTest {
             .priceDate(day2)
             .values(Map.of("value", new BigDecimal("55")))
             .build();
+    DailyIndicator emaFast2 =
+        DailyIndicator.builder()
+            .ticker(ticker)
+            .indicatorDefinition(emaFastDef)
+            .priceDate(day2)
+            .values(Map.of("value", new BigDecimal("110")))
+            .build();
+    DailyIndicator emaMed2 =
+        DailyIndicator.builder()
+            .ticker(ticker)
+            .indicatorDefinition(emaMediumDef)
+            .priceDate(day2)
+            .values(Map.of("value", new BigDecimal("105")))
+            .build();
+    DailyIndicator emaSlow2 =
+        DailyIndicator.builder()
+            .ticker(ticker)
+            .indicatorDefinition(emaSlowDef)
+            .priceDate(day2)
+            .values(Map.of("value", new BigDecimal("100")))
+            .build();
+    DailyIndicator volSma2 =
+        DailyIndicator.builder()
+            .ticker(ticker)
+            .indicatorDefinition(volumeSmaDef)
+            .priceDate(day2)
+            .values(Map.of("value", new BigDecimal("1500000")))
+            .build();
     WeeklyIndicator weeklyMacd =
         WeeklyIndicator.builder()
             .ticker(ticker)
@@ -186,19 +252,32 @@ class TradeDecisionCalculatorTest {
             .priceDate(LocalDate.of(2026, 11, 23))
             .values(Map.of("macd", BigDecimal.ONE, "signal", BigDecimal.ZERO))
             .build();
+    DailyPrice price2 =
+        DailyPrice.builder()
+            .ticker(ticker)
+            .priceDate(day2)
+            .priceOpen(new BigDecimal("100"))
+            .priceHigh(new BigDecimal("106"))
+            .priceLow(new BigDecimal("99"))
+            .priceClose(new BigDecimal("105"))
+            .volume(new BigDecimal("2500000"))
+            .build();
 
     when(dailyIndicatorRepository.findSeriesBetween(
             eq(ticker),
             anyCollection(),
             eq(TradeDecisionCalculator.MIN_HISTORY_DATE),
             eq(TradeDecisionCalculator.MAX_HISTORY_DATE)))
-        .thenReturn(List.of(stoch1, stoch2, rsi2));
+        .thenReturn(List.of(stoch1, stoch2, rsi2, emaFast2, emaMed2, emaSlow2, volSma2));
     when(weeklyIndicatorRepository.findSeriesBetween(
             eq(ticker),
             anyCollection(),
             eq(TradeDecisionCalculator.MIN_HISTORY_DATE),
             eq(TradeDecisionCalculator.MAX_HISTORY_DATE)))
         .thenReturn(List.of(weeklyMacd));
+    when(dailyPriceRepository.findByTickerAndPriceDateGreaterThanEqualOrderByPriceDateAsc(
+            eq(ticker), eq(TradeDecisionCalculator.MIN_HISTORY_DATE)))
+        .thenReturn(List.of(price2));
 
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
         .thenAnswer(

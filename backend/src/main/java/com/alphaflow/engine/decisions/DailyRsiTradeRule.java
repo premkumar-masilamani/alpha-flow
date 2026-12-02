@@ -41,8 +41,9 @@ public class DailyRsiTradeRule implements TradeRule {
       BigDecimal previousRsi = bars.get(lastIndex - 1).get(valueKey);
 
       if (currentRsi != null && previousRsi != null) {
+        OscillatorBands bands = context.oscillatorBands();
         return evaluateValues(
-            currentRsi, previousRsi, context.rsiUpperBand(), context.rsiLowerBand());
+            currentRsi, previousRsi, bands.rsiUpperBand(), bands.rsiLowerBand());
       } else {
         return TradeRuleResult.insufficient(RULE_NAME);
       }

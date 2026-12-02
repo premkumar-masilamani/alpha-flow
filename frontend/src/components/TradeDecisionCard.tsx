@@ -7,14 +7,19 @@ const RULE_LABELS: Record<string, string> = {
     WEEKLY_MACD: 'MACD (12, 26, 9) · Weekly',
     DAILY_STOCHASTIC: 'Stochastic (14, 3, 3) · Daily',
     DAILY_RSI: 'RSI (14) · Daily',
+    DAILY_EMA: 'EMA (5, 13, 26) · Daily',
+    DAILY_VOLUME: 'Volume (SMA 20) · Daily',
 };
 
-const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_'];
+const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_', 'EMA_', 'VOLUME_'];
+
+type MetricNumberFormat = 'decimal' | 'integer';
 
 interface MetricRowDef {
     label: string;
     currentKey: string;
     previousKey: string;
+    format?: MetricNumberFormat;
 }
 
 const RULE_METRIC_ROWS: Record<string, MetricRowDef[]> = {
@@ -28,6 +33,20 @@ const RULE_METRIC_ROWS: Record<string, MetricRowDef[]> = {
     ],
     DAILY_RSI: [
         { label: 'RSI', currentKey: 'rsi', previousKey: 'prevRsi' },
+    ],
+    DAILY_EMA: [
+        { label: 'EMA 5', currentKey: 'emaFast', previousKey: 'prevEmaFast' },
+        { label: 'EMA 13', currentKey: 'emaMedium', previousKey: 'prevEmaMedium' },
+        { label: 'EMA 26', currentKey: 'emaSlow', previousKey: 'prevEmaSlow' },
+    ],
+    DAILY_VOLUME: [
+        { label: 'Volume', currentKey: 'volume', previousKey: 'prevVolume', format: 'integer' },
+        {
+            label: 'Vol SMA 20',
+            currentKey: 'volumeSma',
+            previousKey: 'prevVolumeSma',
+            format: 'integer',
+        },
     ],
 };
 
@@ -97,11 +116,12 @@ interface ValueRow {
     label: string;
     previous: number | null;
     current: number | null;
+    format: MetricNumberFormat;
 }
 
 const buildValueRows = (ruleName: string, values?: Record<string, number>): ValueRow[] => {
     if (!values || Object.keys(values).length === 0) {
-        return [{ label: '—', previous: null, current: null }];
+        return [{ label: '—', previous: null, current: null, format: 'decimal' }];
     }
 
     const definedRows = RULE_METRIC_ROWS[ruleName];
@@ -110,6 +130,7 @@ const buildValueRows = (ruleName: string, values?: Record<string, number>): Valu
             label: def.label,
             previous: def.previousKey in values ? Number(values[def.previousKey]) : null,
             current: def.currentKey in values ? Number(values[def.currentKey]) : null,
+            format: def.format ?? 'decimal',
         }));
     }
 
@@ -119,11 +140,18 @@ const buildValueRows = (ruleName: string, values?: Record<string, number>): Valu
             label: key,
             previous: null,
             current: Number(values[key]),
+            format: 'decimal' as const,
         }));
 };
 
-const formatMetricNumber = (val: number | null): string => {
-    return val !== null && Number.isFinite(val) ? val.toFixed(2) : '—';
+const formatMetricNumber = (
+    val: number | null,
+    format: MetricNumberFormat = 'decimal'
+): string => {
+    if (val === null || !Number.isFinite(val)) {
+        return '—';
+    }
+    return format === 'integer' ? Math.round(val).toLocaleString('en-US') : val.toFixed(2);
 };
 
 const currentDeltaClass = (previous: number | null, current: number | null): string => {
@@ -269,12 +297,18 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
                                                                 {row.label}
                                                             </td>
                                                             <td className="py-1.5 px-2.5 font-mono text-right text-slate-400">
-                                                                {formatMetricNumber(row.previous)}
+                                                                {formatMetricNumber(
+                                                                    row.previous,
+                                                                    row.format
+                                                                )}
                                                             </td>
                                                             <td
                                                                 className={`py-1.5 px-2.5 font-mono font-semibold text-right ${currentDeltaClass(row.previous, row.current)}`}
                                                             >
-                                                                {formatMetricNumber(row.current)}
+                                                                {formatMetricNumber(
+                                                                    row.current,
+                                                                    row.format
+                                                                )}
                                                             </td>
                                                         </tr>
                                                     ))}

@@ -28,6 +28,30 @@ describe('TradeDecisionCard Component', () => {
                             condition: 'RSI_UPTICK',
                             values: { rsi: 61.45, prevRsi: 57.8 },
                         },
+                        {
+                            ruleName: 'DAILY_EMA',
+                            action: 'BUY',
+                            condition: 'EMA_BULLISH_ALIGNMENT',
+                            values: {
+                                emaFast: 110.5,
+                                prevEmaFast: 108.2,
+                                emaMedium: 105.1,
+                                prevEmaMedium: 104.0,
+                                emaSlow: 100.25,
+                                prevEmaSlow: 99.8,
+                            },
+                        },
+                        {
+                            ruleName: 'DAILY_VOLUME',
+                            action: 'BUY',
+                            condition: 'VOLUME_GREEN_HEAVY',
+                            values: {
+                                volume: 2500000,
+                                prevVolume: 1400000,
+                                volumeSma: 1600000,
+                                prevVolumeSma: 1550000,
+                            },
+                        },
                     ],
                 }}
             />
@@ -46,6 +70,8 @@ describe('TradeDecisionCard Component', () => {
         expect(mainTable).toHaveTextContent('Decision');
         expect(screen.getAllByText('Positive Crossover')).toHaveLength(2);
         expect(screen.getByText('Uptick')).toBeInTheDocument();
+        expect(screen.getByText('Bullish Alignment')).toBeInTheDocument();
+        expect(screen.getByText('Green Heavy')).toBeInTheDocument();
 
         const macdTable = screen.getByTestId('rule-values-table-WEEKLY_MACD');
         expect(macdTable).toHaveTextContent('Value');
@@ -70,6 +96,25 @@ describe('TradeDecisionCard Component', () => {
         expect(rsiTable).toHaveTextContent('RSI');
         expect(rsiTable).toHaveTextContent('57.80');
         expect(rsiTable).toHaveTextContent('61.45');
+
+        const emaTable = screen.getByTestId('rule-values-table-DAILY_EMA');
+        expect(emaTable).toHaveTextContent('EMA 5');
+        expect(emaTable).toHaveTextContent('108.20');
+        expect(emaTable).toHaveTextContent('110.50');
+        expect(emaTable).toHaveTextContent('EMA 13');
+        expect(emaTable).toHaveTextContent('104.00');
+        expect(emaTable).toHaveTextContent('105.10');
+        expect(emaTable).toHaveTextContent('EMA 26');
+        expect(emaTable).toHaveTextContent('99.80');
+        expect(emaTable).toHaveTextContent('100.25');
+
+        const volumeTable = screen.getByTestId('rule-values-table-DAILY_VOLUME');
+        expect(volumeTable).toHaveTextContent('Volume');
+        expect(volumeTable).toHaveTextContent('1,400,000');
+        expect(volumeTable).toHaveTextContent('2,500,000');
+        expect(volumeTable).toHaveTextContent('Vol SMA 20');
+        expect(volumeTable).toHaveTextContent('1,550,000');
+        expect(volumeTable).toHaveTextContent('1,600,000');
     });
 
     it('renders loading, empty, and error states gracefully', () => {

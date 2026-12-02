@@ -48,13 +48,14 @@ public class DailyStochasticTradeRule implements TradeRule {
       BigDecimal previousD = previousBar.get(slowLineKey);
 
       if (currentK != null && currentD != null && previousK != null && previousD != null) {
+        OscillatorBands bands = context.oscillatorBands();
         return evaluateValues(
             currentK,
             currentD,
             previousK,
             previousD,
-            context.stochasticUpperBand(),
-            context.stochasticLowerBand());
+            bands.stochasticUpperBand(),
+            bands.stochasticLowerBand());
       } else {
         return TradeRuleResult.insufficient(RULE_NAME);
       }
