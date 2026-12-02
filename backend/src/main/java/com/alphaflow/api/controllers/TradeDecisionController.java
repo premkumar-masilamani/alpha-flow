@@ -1,5 +1,6 @@
 package com.alphaflow.api.controllers;
 
+import com.alphaflow.api.controllers.generic.PaginationConstants;
 import com.alphaflow.api.dtos.TradeDecisionDto;
 import com.alphaflow.api.services.TickerService;
 import com.alphaflow.api.services.TradeDecisionService;
@@ -17,9 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 public class TradeDecisionController {
 
-  public static final int MIN_PAGE_SIZE = 1;
-  public static final int MAX_PAGE_SIZE = 1000;
-
   private final TradeDecisionService tradeDecisionService;
   private final TickerService tickerService;
 
@@ -32,9 +30,10 @@ public class TradeDecisionController {
   @GetMapping("/tickers/{symbol}/trade-decisions")
   public List<TradeDecisionDto> getTradeDecisions(
       @PathVariable String symbol,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "250") int size) {
-    int finalSize = Math.clamp(size, MIN_PAGE_SIZE, MAX_PAGE_SIZE);
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_PARAM) int page,
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE_PARAM) int size) {
+    int finalSize =
+        Math.clamp(size, PaginationConstants.MIN_PAGE_SIZE, PaginationConstants.MAX_PAGE_SIZE);
     Ticker ticker = tickerService.getTicker(symbol);
     log.info(
         "Request to get daily trade decisions for {} (page={}, size={})",

@@ -9,23 +9,26 @@ const RULE_LABELS: Record<string, string> = {
     DAILY_RSI: 'RSI (14) · Daily',
 };
 
-const VALUE_KEY_ORDER: Record<string, string[]> = {
-    WEEKLY_MACD: ['macd', 'signal', 'prevMacd', 'prevSignal'],
-    DAILY_STOCHASTIC: ['k', 'd', 'prevK', 'prevD'],
-    DAILY_RSI: ['rsi', 'prevRsi'],
-};
+const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_'];
 
-const VALUE_KEY_LABELS: Record<string, string> = {
-    macd: 'macd',
-    signal: 'signal',
-    prevMacd: 'prev macd',
-    prevSignal: 'prev signal',
-    k: '%K',
-    d: '%D',
-    prevK: 'prev %K',
-    prevD: 'prev %D',
-    rsi: 'rsi',
-    prevRsi: 'prev rsi',
+interface MetricRowDef {
+    label: string;
+    currentKey: string;
+    previousKey: string;
+}
+
+const RULE_METRIC_ROWS: Record<string, MetricRowDef[]> = {
+    WEEKLY_MACD: [
+        { label: 'MACD', currentKey: 'macd', previousKey: 'prevMacd' },
+        { label: 'Signal', currentKey: 'signal', previousKey: 'prevSignal' },
+    ],
+    DAILY_STOCHASTIC: [
+        { label: '%K', currentKey: 'k', previousKey: 'prevK' },
+        { label: '%D', currentKey: 'd', previousKey: 'prevD' },
+    ],
+    DAILY_RSI: [
+        { label: 'RSI', currentKey: 'rsi', previousKey: 'prevRsi' },
+    ],
 };
 
 const ACTIVE_BUTTON_STYLES: Record<TradeAction, string> = {
@@ -46,40 +49,75 @@ const ROW_DECISION_BADGE_STYLES: Record<TradeAction, string> = {
     HOLD: 'bg-amber-950/60 border-amber-700/60 text-amber-300',
 };
 
+const SETUP_PILL_STYLES: Record<TradeAction, string> = {
+    BUY: 'bg-emerald-500/10 border-emerald-700/50 text-emerald-300',
+    SELL: 'bg-rose-500/10 border-rose-700/50 text-rose-300',
+    HOLD: 'bg-amber-500/10 border-amber-700/50 text-amber-300',
+};
+
 const formatRuleName = (ruleName: string): string => {
     return RULE_LABELS[ruleName] ?? ruleName.replace(/_/g, ' ');
 };
 
 const formatCondition = (condition: string): string => {
-    return condition
+    let stripped = condition;
+    for (const prefix of CONDITION_PREFIXES) {
+        if (stripped.startsWith(prefix)) {
+            stripped = stripped.slice(prefix.length);
+            break;
+        }
+    }
+    return stripped
         .toLowerCase()
         .split('_')
         .map((word) => (word.length > 0 ? word[0].toUpperCase() + word.slice(1) : word))
         .join(' ');
 };
 
-const formatIndicatorValues = (
-    ruleName: string,
-    values?: Record<string, number>
-): string => {
-    if (!values || Object.keys(values).length === 0) {
-        return '—';
-    }
-    const preferredOrder = VALUE_KEY_ORDER[ruleName] ?? Object.keys(values).sort();
-    const keys = [
-        ...preferredOrder.filter((key) => key in values),
-        ...Object.keys(values)
-            .filter((key) => !preferredOrder.includes(key))
-            .sort(),
-    ];
+interface ValueRow {
+    label: string;
+    previous: number | null;
+    current: number | null;
+}
 
-    return keys
-        .map((key) => {
-            const label = VALUE_KEY_LABELS[key] ?? key;
-            const formatted = Number(values[key]).toFixed(2);
-            return `${label}: ${formatted}`;
-        })
-        .join(', ');
+const buildValueRows = (ruleName: string, values?: Record<string, number>): ValueRow[] => {
+    if (!values || Object.keys(values).length === 0) {
+        return [{ label: '—', previous: null, current: null }];
+    }
+
+    const definedRows = RULE_METRIC_ROWS[ruleName];
+    if (definedRows) {
+        return definedRows.map((def) => ({
+            label: def.label,
+            previous: def.previousKey in values ? Number(values[def.previousKey]) : null,
+            current: def.currentKey in values ? Number(values[def.currentKey]) : null,
+        }));
+    }
+
+    return Object.keys(values)
+        .sort()
+        .map((key) => ({
+            label: key,
+            previous: null,
+            current: Number(values[key]),
+        }));
+};
+
+const formatMetricNumber = (val: number | null): string => {
+    return val !== null && Number.isFinite(val) ? val.toFixed(2) : '—';
+};
+
+const currentDeltaClass = (previous: number | null, current: number | null): string => {
+    if (previous === null || current === null) {
+        return 'text-slate-200';
+    }
+    if (current > previous) {
+        return 'text-emerald-300';
+    }
+    if (current < previous) {
+        return 'text-rose-300';
+    }
+    return 'text-slate-200';
 };
 
 export interface TradeDecisionCardProps {
@@ -162,36 +200,88 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
                     >
                         <thead>
                             <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 uppercase tracking-wider text-[11px]">
-                                <th className="py-2 px-3 font-semibold">Indicator</th>
-                                <th className="py-2 px-3 font-semibold">Setup</th>
-                                <th className="py-2 px-3 font-semibold">Values</th>
-                                <th className="py-2 px-3 font-semibold text-right">Decision</th>
+                                <th className="py-2 px-3 font-semibold w-52">Indicator</th>
+                                <th className="py-2 px-3 font-semibold">Evaluation</th>
+                                <th className="py-2 px-3 font-semibold text-right w-28">
+                                    Decision
+                                </th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/70">
-                            {decision.rules.map((rule) => (
-                                <tr
-                                    key={rule.ruleName}
-                                    className="hover:bg-slate-900/40 transition-colors"
-                                >
-                                    <td className="py-2 px-3 font-semibold text-slate-200 whitespace-nowrap">
-                                        {formatRuleName(rule.ruleName)}
-                                    </td>
-                                    <td className="py-2 px-3 text-slate-300 whitespace-nowrap">
-                                        {formatCondition(rule.condition)}
-                                    </td>
-                                    <td className="py-2 px-3 font-mono text-slate-300">
-                                        {formatIndicatorValues(rule.ruleName, rule.values)}
-                                    </td>
-                                    <td className="py-2 px-3 text-right whitespace-nowrap">
-                                        <span
-                                            className={`inline-block px-2.5 py-0.5 rounded border font-bold font-mono text-[11px] ${ROW_DECISION_BADGE_STYLES[rule.action]}`}
-                                        >
-                                            {rule.action}
-                                        </span>
-                                    </td>
-                                </tr>
-                            ))}
+                            {decision.rules.map((rule) => {
+                                const valueRows = buildValueRows(rule.ruleName, rule.values);
+                                return (
+                                    <tr
+                                        key={rule.ruleName}
+                                        className="hover:bg-slate-900/30 transition-colors align-middle"
+                                    >
+                                        <td className="py-2.5 px-3 font-semibold text-slate-200 whitespace-nowrap">
+                                            {formatRuleName(rule.ruleName)}
+                                        </td>
+                                        <td className="py-2 px-3">
+                                            <table
+                                                data-testid={`rule-values-table-${rule.ruleName}`}
+                                                className="w-full text-xs border border-slate-800/80 rounded-md overflow-hidden bg-slate-900/50"
+                                            >
+                                                <thead>
+                                                    <tr className="bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-800/80">
+                                                        <th className="py-1 px-2.5 font-semibold w-24">
+                                                            Value
+                                                        </th>
+                                                        <th className="py-1 px-2.5 font-semibold text-right w-24">
+                                                            Previous
+                                                        </th>
+                                                        <th className="py-1 px-2.5 font-semibold text-right w-24">
+                                                            Current
+                                                        </th>
+                                                        <th className="py-1 px-2.5 font-semibold text-center">
+                                                            Setup
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-800/60">
+                                                    {valueRows.map((row, rowIndex) => (
+                                                        <tr key={row.label}>
+                                                            <td className="py-1.5 px-2.5 font-medium text-slate-300">
+                                                                {row.label}
+                                                            </td>
+                                                            <td className="py-1.5 px-2.5 font-mono text-right text-slate-400">
+                                                                {formatMetricNumber(row.previous)}
+                                                            </td>
+                                                            <td
+                                                                className={`py-1.5 px-2.5 font-mono font-semibold text-right ${currentDeltaClass(row.previous, row.current)}`}
+                                                            >
+                                                                {formatMetricNumber(row.current)}
+                                                            </td>
+                                                            {rowIndex === 0 && (
+                                                                <td
+                                                                    rowSpan={valueRows.length}
+                                                                    className="py-1.5 px-2.5 text-center align-middle border-l border-slate-800/70"
+                                                                >
+                                                                    <span
+                                                                        className={`inline-block px-2.5 py-1 rounded border font-semibold text-[11px] whitespace-nowrap ${SETUP_PILL_STYLES[rule.action]}`}
+                                                                    >
+                                                                        {formatCondition(
+                                                                            rule.condition
+                                                                        )}
+                                                                    </span>
+                                                                </td>
+                                                            )}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </td>
+                                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                            <span
+                                                className={`inline-block px-2.5 py-1 rounded border font-bold font-mono text-[11px] ${ROW_DECISION_BADGE_STYLES[rule.action]}`}
+                                            >
+                                                {rule.action}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
                         </tbody>
                     </table>
                 </div>

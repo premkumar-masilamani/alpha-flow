@@ -1,5 +1,6 @@
 package com.alphaflow.api.controllers;
 
+import com.alphaflow.api.controllers.generic.PaginationConstants;
 import com.alphaflow.api.dtos.OhlcvDto;
 import com.alphaflow.api.services.DailyPriceService;
 import com.alphaflow.api.services.TickerService;
@@ -36,10 +37,11 @@ public class PriceController {
   public List<OhlcvDto> getPricesForTicker(
       @PathVariable String symbol,
       @RequestParam Timeframe timeframe,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "250") int size) {
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_PARAM) int page,
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE_PARAM) int size) {
 
-    int finalSize = Math.clamp(size, 1, 1000);
+    int finalSize =
+        Math.clamp(size, PaginationConstants.MIN_PAGE_SIZE, PaginationConstants.MAX_PAGE_SIZE);
     log.info(
         "Request to get {} prices for ticker: {}, page: {}, size: {}",
         timeframe,

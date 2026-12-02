@@ -84,29 +84,31 @@ public class WeeklyMacdTradeRule implements TradeRule {
 
     if (previousMacd.compareTo(previousSignal) <= 0 && currentMacd.compareTo(currentSignal) > 0) {
       return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.BUY, TradeRuleCondition.POSITIVE_CROSSOVER, values);
+          RULE_NAME, TradeAction.BUY, TradeRuleCondition.MACD_POSITIVE_CROSSOVER, values);
     } else if (previousMacd.compareTo(previousSignal) >= 0
         && currentMacd.compareTo(currentSignal) < 0) {
       return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.SELL, TradeRuleCondition.NEGATIVE_CROSSOVER, values);
+          RULE_NAME, TradeAction.SELL, TradeRuleCondition.MACD_NEGATIVE_CROSSOVER, values);
     }
 
     int currentTrend = currentMacd.compareTo(previousMacd);
     if (currentTrend > 0) {
-      return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, TradeRuleCondition.UPTICK, values);
+      return TradeRuleResult.signal(
+          RULE_NAME, TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, values);
     } else if (currentTrend < 0) {
       return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.SELL, TradeRuleCondition.DOWNTICK, values);
+          RULE_NAME, TradeAction.SELL, TradeRuleCondition.MACD_DOWNTICK, values);
     } else {
       int priorTrend = previousMacd.compareTo(priorMacd);
       if (priorTrend < 0) {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.BUY, TradeRuleCondition.FLAT_AFTER_DOWN, values);
+            RULE_NAME, TradeAction.BUY, TradeRuleCondition.MACD_FLAT_AFTER_DOWN, values);
       } else if (priorTrend > 0) {
         return TradeRuleResult.signal(
-            RULE_NAME, TradeAction.SELL, TradeRuleCondition.FLAT_AFTER_UP, values);
+            RULE_NAME, TradeAction.SELL, TradeRuleCondition.MACD_FLAT_AFTER_UP, values);
       } else {
-        return TradeRuleResult.signal(RULE_NAME, TradeAction.HOLD, TradeRuleCondition.FLAT, values);
+        return TradeRuleResult.signal(
+            RULE_NAME, TradeAction.HOLD, TradeRuleCondition.MACD_FLAT, values);
       }
     }
   }

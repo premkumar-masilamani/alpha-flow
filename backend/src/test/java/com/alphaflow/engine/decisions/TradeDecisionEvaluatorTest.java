@@ -38,10 +38,14 @@ class TradeDecisionEvaluatorTest {
   void testStrictConsensusBuyWhenAllRulesBuy() {
     TradeRule firstRule =
         stubRule(
-            "R1", TradeRuleResult.signal("R1", TradeAction.BUY, TradeRuleCondition.UPTICK, Map.of()));
+            "R1",
+            TradeRuleResult.signal(
+                "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
     TradeRule secondRule =
         stubRule(
-            "R2", TradeRuleResult.signal("R2", TradeAction.BUY, TradeRuleCondition.UPTICK, Map.of()));
+            "R2",
+            TradeRuleResult.signal(
+                "R2", TradeAction.BUY, TradeRuleCondition.RSI_UPTICK, Map.of()));
     TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
 
     Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);
@@ -55,11 +59,13 @@ class TradeDecisionEvaluatorTest {
     TradeRule firstRule =
         stubRule(
             "R1",
-            TradeRuleResult.signal("R1", TradeAction.SELL, TradeRuleCondition.DOWNTICK, Map.of()));
+            TradeRuleResult.signal(
+                "R1", TradeAction.SELL, TradeRuleCondition.MACD_DOWNTICK, Map.of()));
     TradeRule secondRule =
         stubRule(
             "R2",
-            TradeRuleResult.signal("R2", TradeAction.SELL, TradeRuleCondition.DOWNTICK, Map.of()));
+            TradeRuleResult.signal(
+                "R2", TradeAction.SELL, TradeRuleCondition.RSI_DOWNTICK, Map.of()));
     TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
 
     Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);
@@ -71,12 +77,14 @@ class TradeDecisionEvaluatorTest {
   void testStrictConsensusHoldWhenRulesDisagree() {
     TradeRule firstRule =
         stubRule(
-            "R1", TradeRuleResult.signal("R1", TradeAction.BUY, TradeRuleCondition.UPTICK, Map.of()));
+            "R1",
+            TradeRuleResult.signal(
+                "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
     TradeRule secondRule =
         stubRule(
             "R2",
             TradeRuleResult.signal(
-                "R2", TradeAction.HOLD, TradeRuleCondition.NO_CROSSOVER, Map.of()));
+                "R2", TradeAction.HOLD, TradeRuleCondition.STOCHASTIC_NO_CROSSOVER, Map.of()));
     TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
 
     Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);
@@ -88,7 +96,9 @@ class TradeDecisionEvaluatorTest {
   void testReturnsEmptyWhenAnyRuleHasInsufficientData() {
     TradeRule firstRule =
         stubRule(
-            "R1", TradeRuleResult.signal("R1", TradeAction.BUY, TradeRuleCondition.UPTICK, Map.of()));
+            "R1",
+            TradeRuleResult.signal(
+                "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
     TradeRule secondRule = stubRule("R2", TradeRuleResult.insufficient("R2"));
     TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
 

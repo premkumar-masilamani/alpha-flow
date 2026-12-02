@@ -34,7 +34,7 @@ class DailyStochasticTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("40", "45"), bar("50", "46")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.POSITIVE_CROSSOVER.name(), result.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_POSITIVE_CROSSOVER.name(), result.condition());
     assertEquals(new BigDecimal("50"), result.values().get(TradeRuleValueKey.K.getValue()));
     assertEquals(new BigDecimal("46"), result.values().get(TradeRuleValueKey.D.getValue()));
     assertEquals(new BigDecimal("40"), result.values().get(TradeRuleValueKey.PREV_K.getValue()));
@@ -46,7 +46,7 @@ class DailyStochasticTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("79", "79"), bar("80", "79")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.OVERBOUGHT.name(), result.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_OVERBOUGHT.name(), result.condition());
   }
 
   @Test
@@ -54,7 +54,7 @@ class DailyStochasticTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("60", "55"), bar("50", "54")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.NEGATIVE_CROSSOVER.name(), result.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_NEGATIVE_CROSSOVER.name(), result.condition());
   }
 
   @Test
@@ -62,18 +62,18 @@ class DailyStochasticTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("21", "21"), bar("20", "21")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.OVERSOLD.name(), result.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_OVERSOLD.name(), result.condition());
   }
 
   @Test
   void testNoCrossoverReturnsHold() {
     TradeRuleResult stillAbove = rule.evaluate(contextWith(bar("55", "45"), bar("60", "50")));
     assertEquals(TradeAction.HOLD, stillAbove.action());
-    assertEquals(TradeRuleCondition.NO_CROSSOVER.name(), stillAbove.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_NO_CROSSOVER.name(), stillAbove.condition());
 
     TradeRuleResult stillBelow = rule.evaluate(contextWith(bar("40", "50"), bar("42", "48")));
     assertEquals(TradeAction.HOLD, stillBelow.action());
-    assertEquals(TradeRuleCondition.NO_CROSSOVER.name(), stillBelow.condition());
+    assertEquals(TradeRuleCondition.STOCHASTIC_NO_CROSSOVER.name(), stillBelow.condition());
   }
 
   @Test

@@ -1,5 +1,6 @@
 package com.alphaflow.api.controllers;
 
+import com.alphaflow.api.controllers.generic.PaginationConstants;
 import com.alphaflow.api.dtos.CandlestickPatternDto;
 import com.alphaflow.api.services.CandlestickPatternService;
 import com.alphaflow.api.services.TickerService;
@@ -31,10 +32,11 @@ public class CandlestickPatternController {
   public List<CandlestickPatternDto> getCandlestickPatterns(
       @PathVariable String symbol,
       @RequestParam Timeframe timeframe,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_PARAM) int page,
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE_PARAM) int size) {
 
-    int finalSize = Math.min(size, 250);
+    int finalSize =
+        Math.clamp(size, PaginationConstants.MIN_PAGE_SIZE, PaginationConstants.MAX_PAGE_SIZE);
     log.info(
         "Request to get candlestick patterns for ticker: {}, timeframe: {}, page: {}, size: {}",
         symbol,

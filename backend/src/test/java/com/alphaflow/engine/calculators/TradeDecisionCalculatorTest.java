@@ -196,7 +196,7 @@ class TradeDecisionCalculatorTest {
                 TradeRuleResult.signal(
                     WeeklyMacdTradeRule.RULE_NAME,
                     TradeAction.BUY,
-                    TradeRuleCondition.UPTICK,
+                    TradeRuleCondition.MACD_UPTICK,
                     Map.of(
                         TradeRuleValueKey.MACD.getValue(),
                         BigDecimal.ONE,

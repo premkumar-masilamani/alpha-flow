@@ -31,7 +31,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.POSITIVE_CROSSOVER.name(), result.condition());
+    assertEquals(TradeRuleCondition.MACD_POSITIVE_CROSSOVER.name(), result.condition());
     assertEquals(new BigDecimal("1.5"), result.values().get(TradeRuleValueKey.MACD.getValue()));
     assertEquals(new BigDecimal("1.3"), result.values().get(TradeRuleValueKey.SIGNAL.getValue()));
     assertEquals(
@@ -47,7 +47,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.NEGATIVE_CROSSOVER.name(), result.condition());
+    assertEquals(TradeRuleCondition.MACD_NEGATIVE_CROSSOVER.name(), result.condition());
   }
 
   @Test
@@ -57,7 +57,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.UPTICK.name(), result.condition());
+    assertEquals(TradeRuleCondition.MACD_UPTICK.name(), result.condition());
   }
 
   @Test
@@ -67,7 +67,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.DOWNTICK.name(), result.condition());
+    assertEquals(TradeRuleCondition.MACD_DOWNTICK.name(), result.condition());
   }
 
   @Test
@@ -77,7 +77,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.FLAT_AFTER_DOWN.name(), result.condition());
+    assertEquals(TradeRuleCondition.MACD_FLAT_AFTER_DOWN.name(), result.condition());
   }
 
   @Test
@@ -87,7 +87,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.FLAT_AFTER_UP.name(), result.condition());
+    assertEquals(TradeRuleCondition.MACD_FLAT_AFTER_UP.name(), result.condition());
   }
 
   @Test
@@ -97,7 +97,7 @@ class WeeklyMacdTradeRuleTest {
     TradeRuleResult result = rule.evaluate(context);
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.FLAT.name(), result.condition());
+    assertEquals(TradeRuleCondition.MACD_FLAT.name(), result.condition());
   }
 
   @Test

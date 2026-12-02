@@ -34,7 +34,7 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("50"), bar("55")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.UPTICK.name(), result.condition());
+    assertEquals(TradeRuleCondition.RSI_UPTICK.name(), result.condition());
     assertEquals(new BigDecimal("55"), result.values().get(TradeRuleValueKey.RSI.getValue()));
     assertEquals(new BigDecimal("50"), result.values().get(TradeRuleValueKey.PREV_RSI.getValue()));
   }
@@ -44,7 +44,7 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("68"), bar("70")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.OVERBOUGHT.name(), result.condition());
+    assertEquals(TradeRuleCondition.RSI_OVERBOUGHT.name(), result.condition());
   }
 
   @Test
@@ -52,7 +52,7 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("55"), bar("50")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.DOWNTICK.name(), result.condition());
+    assertEquals(TradeRuleCondition.RSI_DOWNTICK.name(), result.condition());
   }
 
   @Test
@@ -60,7 +60,7 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("32"), bar("30")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.OVERSOLD.name(), result.condition());
+    assertEquals(TradeRuleCondition.RSI_OVERSOLD.name(), result.condition());
   }
 
   @Test
@@ -68,7 +68,7 @@ class DailyRsiTradeRuleTest {
     TradeRuleResult result = rule.evaluate(contextWith(bar("50"), bar("50")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.HOLD, result.action());
-    assertEquals(TradeRuleCondition.FLAT.name(), result.condition());
+    assertEquals(TradeRuleCondition.RSI_FLAT.name(), result.condition());
   }
 
   @Test

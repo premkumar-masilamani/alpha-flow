@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import TradeDecisionCard from './TradeDecisionCard';
 
 describe('TradeDecisionCard Component', () => {
-    it('renders prominent BUY/SELL/HOLD buttons and rules breakdown table with indicator values', () => {
+    it('renders prominent BUY/SELL/HOLD buttons and per-indicator value tables with color-coded setup', () => {
         render(
             <TradeDecisionCard
                 decision={{
@@ -13,19 +13,19 @@ describe('TradeDecisionCard Component', () => {
                         {
                             ruleName: 'WEEKLY_MACD',
                             action: 'BUY',
-                            condition: 'POSITIVE_CROSSOVER',
+                            condition: 'MACD_POSITIVE_CROSSOVER',
                             values: { macd: 12.34, signal: 10.12, prevMacd: 9.8, prevSignal: 10.0 },
                         },
                         {
                             ruleName: 'DAILY_STOCHASTIC',
                             action: 'BUY',
-                            condition: 'POSITIVE_CROSSOVER',
+                            condition: 'STOCHASTIC_POSITIVE_CROSSOVER',
                             values: { k: 64.2, d: 58.1, prevK: 55.4, prevD: 57.2 },
                         },
                         {
                             ruleName: 'DAILY_RSI',
                             action: 'BUY',
-                            condition: 'UPTICK',
+                            condition: 'RSI_UPTICK',
                             values: { rsi: 61.45, prevRsi: 57.8 },
                         },
                     ],
@@ -39,17 +39,33 @@ describe('TradeDecisionCard Component', () => {
         expect(screen.getByTestId('trade-decision-btn-hold')).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByText('2026-11-28')).toBeInTheDocument();
 
-        const table = screen.getByTestId('trade-decision-rules-table');
-        expect(table).toHaveTextContent('Indicator');
-        expect(table).toHaveTextContent('Setup');
-        expect(table).toHaveTextContent('Values');
-        expect(table).toHaveTextContent('Decision');
-        expect(table).toHaveTextContent('MACD (12, 26, 9) · Weekly');
-        expect(table).toHaveTextContent('macd: 12.34, signal: 10.12, prev macd: 9.80, prev signal: 10.00');
-        expect(table).toHaveTextContent('Stochastic (14, 3, 3) · Daily');
-        expect(table).toHaveTextContent('%K: 64.20, %D: 58.10, prev %K: 55.40, prev %D: 57.20');
-        expect(table).toHaveTextContent('RSI (14) · Daily');
-        expect(table).toHaveTextContent('rsi: 61.45, prev rsi: 57.80');
+        const macdTable = screen.getByTestId('rule-values-table-WEEKLY_MACD');
+        expect(macdTable).toHaveTextContent('Value');
+        expect(macdTable).toHaveTextContent('Previous');
+        expect(macdTable).toHaveTextContent('Current');
+        expect(macdTable).toHaveTextContent('Setup');
+        expect(macdTable).toHaveTextContent('MACD');
+        expect(macdTable).toHaveTextContent('9.80');
+        expect(macdTable).toHaveTextContent('12.34');
+        expect(macdTable).toHaveTextContent('Signal');
+        expect(macdTable).toHaveTextContent('10.00');
+        expect(macdTable).toHaveTextContent('10.12');
+        expect(macdTable).toHaveTextContent('Positive Crossover');
+
+        const stochTable = screen.getByTestId('rule-values-table-DAILY_STOCHASTIC');
+        expect(stochTable).toHaveTextContent('%K');
+        expect(stochTable).toHaveTextContent('55.40');
+        expect(stochTable).toHaveTextContent('64.20');
+        expect(stochTable).toHaveTextContent('%D');
+        expect(stochTable).toHaveTextContent('57.20');
+        expect(stochTable).toHaveTextContent('58.10');
+        expect(stochTable).toHaveTextContent('Positive Crossover');
+
+        const rsiTable = screen.getByTestId('rule-values-table-DAILY_RSI');
+        expect(rsiTable).toHaveTextContent('RSI');
+        expect(rsiTable).toHaveTextContent('57.80');
+        expect(rsiTable).toHaveTextContent('61.45');
+        expect(rsiTable).toHaveTextContent('Uptick');
     });
 
     it('renders loading, empty, and error states gracefully', () => {
