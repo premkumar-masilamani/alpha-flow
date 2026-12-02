@@ -26,6 +26,7 @@ import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.entities.TradeRuleDetail;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
@@ -56,6 +57,7 @@ class TradeDecisionCalculatorTest {
   private IndicatorDefinition macdDef;
   private IndicatorDefinition stochDef;
   private IndicatorDefinition rsiDef;
+  private TradeDecisionIndicatorIds indicatorIds;
 
   @BeforeEach
   void setUp() {
@@ -121,6 +123,16 @@ class TradeDecisionCalculatorTest {
                     30))
             .build();
 
+    indicatorIds =
+        new TradeDecisionIndicatorIds(
+            10L,
+            20L,
+            30L,
+            new BigDecimal("80"),
+            new BigDecimal("20"),
+            new BigDecimal("70"),
+            new BigDecimal("30"));
+
     when(indicatorDefinitions.getDefinitions()).thenReturn(List.of(macdDef, stochDef, rsiDef));
   }
 
@@ -143,7 +155,7 @@ class TradeDecisionCalculatorTest {
 
     when(dailyTradeDecisionRepository.findTickersWithPendingTradeDecisions())
         .thenReturn(List.of(ticker));
-    when(dailyTradeDecisionRepository.findLatestPriceDateByTicker(ticker))
+    when(dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker))
         .thenReturn(Optional.empty());
 
     DailyIndicator stoch1 =
@@ -189,23 +201,25 @@ class TradeDecisionCalculatorTest {
         .thenReturn(List.of(weeklyMacd));
 
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
-        .thenAnswer(invocation -> {
-          TradeDecisionContext ctx = invocation.getArgument(0);
-          if (ctx.evaluationDate().equals(day2)) {
-            TradeRuleResult macdResult =
-                TradeRuleResult.signal(
-                    WeeklyMacdTradeRule.RULE_NAME,
-                    TradeAction.BUY,
-                    TradeRuleCondition.MACD_UPTICK,
-                    Map.of(
-                        TradeRuleValueKey.MACD.getValue(),
-                        BigDecimal.ONE,
-                        TradeRuleValueKey.SIGNAL.getValue(),
-                        BigDecimal.ZERO));
-            return Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of(macdResult)));
-          }
-          return Optional.empty();
-        });
+        .thenAnswer(
+            invocation -> {
+              TradeDecisionContext ctx = invocation.getArgument(0);
+              if (ctx.evaluationDate().equals(day2)) {
+                TradeRuleResult macdResult =
+                    TradeRuleResult.signal(
+                        WeeklyMacdTradeRule.RULE_NAME,
+                        TradeAction.BUY,
+                        TradeRuleCondition.MACD_UPTICK,
+                        Map.of(
+                            TradeRuleValueKey.MACD.getValue(),
+                            BigDecimal.ONE,
+                            TradeRuleValueKey.SIGNAL.getValue(),
+                            BigDecimal.ZERO));
+                return Optional.of(
+                    new TradeDecisionEvaluation(TradeAction.BUY, List.of(macdResult)));
+              }
+              return Optional.empty();
+            });
 
     calculator.execute(null);
 
@@ -221,14 +235,19 @@ class TradeDecisionCalculatorTest {
   }
 
   @Test
-  void testIncrementalRunUsesLookbackBufferAndHandlesNoEligibleDecisions() {
-    LocalDate lastComputed = LocalDate.of(2026, 11, 25);
-    LocalDate nextDay = LocalDate.of(2026, 11, 26);
+  void testIncrementalRunOutsideCurrentWeekSkipsRefreshAndHandlesNoNewDecisions() {
+    LocalDate lastComputed = LocalDate.of(2026, 11, 20);
+    LocalDate nextDay = LocalDate.of(2026, 11, 23);
+    DailyTradeDecision existing =
+        DailyTradeDecision.builder()
+            .ticker(ticker)
+            .priceDate(lastComputed)
+            .decision(TradeAction.HOLD)
+            .ruleDetails(List.of())
+            .build();
 
-    when(dailyTradeDecisionRepository.findTickersWithPendingTradeDecisions())
-        .thenReturn(List.of(ticker));
-    when(dailyTradeDecisionRepository.findLatestPriceDateByTicker(ticker))
-        .thenReturn(Optional.of(lastComputed));
+    when(dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker))
+        .thenReturn(Optional.of(existing));
 
     DailyIndicator stochNext =
         DailyIndicator.builder()
@@ -253,15 +272,216 @@ class TradeDecisionCalculatorTest {
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
         .thenReturn(Optional.empty());
 
-    calculator.execute(null);
+    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, LocalDate.of(2026, 12, 2));
 
     verify(dailyTradeDecisionRepository, never()).saveAll(any());
   }
 
   @Test
+  @SuppressWarnings("unchecked")
+  void testInProgressWeekRefreshesLatestDecisionWhenValuesChange() {
+    LocalDate monday = LocalDate.of(2026, 11, 30);
+
+    TradeRuleDetail oldDetail =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.SELL,
+            TradeRuleCondition.MACD_DOWNTICK.name(),
+            Map.of(TradeRuleValueKey.MACD.getValue(), new BigDecimal("0.51")));
+    DailyTradeDecision existing =
+        DailyTradeDecision.builder()
+            .dailyTradeDecisionId(99L)
+            .ticker(ticker)
+            .priceDate(monday)
+            .decision(TradeAction.HOLD)
+            .ruleDetails(List.of(oldDetail))
+            .build();
+
+    when(dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker))
+        .thenReturn(Optional.of(existing));
+    when(dailyIndicatorRepository.findSeriesBetween(
+            eq(ticker), anyCollection(), any(LocalDate.class), any(LocalDate.class)))
+        .thenReturn(List.of());
+    when(weeklyIndicatorRepository.findSeriesBetween(
+            eq(ticker), anyCollection(), any(LocalDate.class), any(LocalDate.class)))
+        .thenReturn(List.of());
+
+    TradeRuleResult updatedResult =
+        TradeRuleResult.signal(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_UPTICK,
+            Map.of(TradeRuleValueKey.MACD.getValue(), new BigDecimal("1.66")));
+    when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
+        .thenReturn(Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of(updatedResult))));
+
+    LocalDate wednesday = LocalDate.of(2026, 12, 2);
+    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, wednesday);
+
+    ArgumentCaptor<List<DailyTradeDecision>> captor = ArgumentCaptor.forClass(List.class);
+    verify(dailyTradeDecisionRepository).saveAll(captor.capture());
+    assertEquals(1, captor.getValue().size());
+    assertEquals(TradeAction.BUY, existing.getDecision());
+    assertEquals(
+        new BigDecimal("1.66"),
+        existing.getRuleDetails().getFirst().values().get(TradeRuleValueKey.MACD.getValue()));
+  }
+
+  @Test
+  void testInProgressWeekSkipsSaveWhenNumericallyIdenticalOrInsufficient() {
+    LocalDate monday = LocalDate.of(2026, 11, 30);
+
+    TradeRuleDetail existingDetail =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_UPTICK.name(),
+            Map.of(TradeRuleValueKey.MACD.getValue(), new BigDecimal("1.6600")));
+    DailyTradeDecision existing =
+        DailyTradeDecision.builder()
+            .ticker(ticker)
+            .priceDate(monday)
+            .decision(TradeAction.BUY)
+            .ruleDetails(List.of(existingDetail))
+            .build();
+
+    when(dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker))
+        .thenReturn(Optional.of(existing));
+    when(dailyIndicatorRepository.findSeriesBetween(
+            eq(ticker), anyCollection(), any(LocalDate.class), any(LocalDate.class)))
+        .thenReturn(List.of());
+    when(weeklyIndicatorRepository.findSeriesBetween(
+            eq(ticker), anyCollection(), any(LocalDate.class), any(LocalDate.class)))
+        .thenReturn(List.of());
+
+    // Numerically equal (1.66 == 1.6600) -> no save
+    TradeRuleResult sameResult =
+        TradeRuleResult.signal(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_UPTICK,
+            Map.of(TradeRuleValueKey.MACD.getValue(), new BigDecimal("1.66")));
+    when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
+        .thenReturn(Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of(sameResult))));
+
+    LocalDate wednesday = LocalDate.of(2026, 12, 2);
+    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, wednesday);
+    verify(dailyTradeDecisionRepository, never()).saveAll(any());
+
+    // Evaluator returns empty -> no save
+    when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
+        .thenReturn(Optional.empty());
+    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, wednesday);
+    verify(dailyTradeDecisionRepository, never()).saveAll(any());
+  }
+
+  @Test
+  void testInProgressWeekDetectsAllRuleDetailDiffBranches() {
+    LocalDate monday = LocalDate.of(2026, 11, 30);
+    LocalDate wednesday = LocalDate.of(2026, 12, 2);
+
+    when(dailyIndicatorRepository.findSeriesBetween(
+            eq(ticker), anyCollection(), any(LocalDate.class), any(LocalDate.class)))
+        .thenReturn(List.of());
+    when(weeklyIndicatorRepository.findSeriesBetween(
+            eq(ticker), anyCollection(), any(LocalDate.class), any(LocalDate.class)))
+        .thenReturn(List.of());
+
+    TradeRuleDetail baseDetail =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_UPTICK.name(),
+            Map.of(TradeRuleValueKey.MACD.getValue(), BigDecimal.ONE));
+
+    // 1. Different rule list size
+    assertRefreshTriggersSave(
+        monday, wednesday, List.of(), List.of(toResult(baseDetail)), TradeAction.BUY);
+    // 2. Different rule name
+    TradeRuleDetail otherName =
+        new TradeRuleDetail("OTHER", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK.name(), Map.of());
+    assertRefreshTriggersSave(
+        monday, wednesday, List.of(otherName), List.of(toResult(baseDetail)), TradeAction.BUY);
+    // 3. Different rule action
+    TradeRuleDetail otherAction =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.SELL,
+            TradeRuleCondition.MACD_UPTICK.name(),
+            Map.of(TradeRuleValueKey.MACD.getValue(), BigDecimal.ONE));
+    assertRefreshTriggersSave(
+        monday, wednesday, List.of(otherAction), List.of(toResult(baseDetail)), TradeAction.BUY);
+    // 4. Different condition
+    TradeRuleDetail otherCondition =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_POSITIVE_CROSSOVER.name(),
+            Map.of(TradeRuleValueKey.MACD.getValue(), BigDecimal.ONE));
+    assertRefreshTriggersSave(
+        monday, wednesday, List.of(otherCondition), List.of(toResult(baseDetail)), TradeAction.BUY);
+    // 5. Different value map size
+    TradeRuleDetail emptyValues =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_UPTICK.name(),
+            Map.of());
+    assertRefreshTriggersSave(
+        monday, wednesday, List.of(emptyValues), List.of(toResult(baseDetail)), TradeAction.BUY);
+    // 6. Missing key in existing map (same size)
+    TradeRuleDetail differentKey =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_UPTICK.name(),
+            Map.of(TradeRuleValueKey.SIGNAL.getValue(), BigDecimal.ONE));
+    assertRefreshTriggersSave(
+        monday, wednesday, List.of(differentKey), List.of(toResult(baseDetail)), TradeAction.BUY);
+    // 7. Same key, different value
+    TradeRuleDetail differentValue =
+        new TradeRuleDetail(
+            WeeklyMacdTradeRule.RULE_NAME,
+            TradeAction.BUY,
+            TradeRuleCondition.MACD_UPTICK.name(),
+            Map.of(TradeRuleValueKey.MACD.getValue(), BigDecimal.TEN));
+    assertRefreshTriggersSave(
+        monday, wednesday, List.of(differentValue), List.of(toResult(baseDetail)), TradeAction.BUY);
+  }
+
+  private void assertRefreshTriggersSave(
+      LocalDate monday,
+      LocalDate today,
+      List<TradeRuleDetail> existingDetails,
+      List<TradeRuleResult> updatedResults,
+      TradeAction decision) {
+    DailyTradeDecision existing =
+        DailyTradeDecision.builder()
+            .ticker(ticker)
+            .priceDate(monday)
+            .decision(decision)
+            .ruleDetails(existingDetails)
+            .build();
+    when(dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker))
+        .thenReturn(Optional.of(existing));
+    when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
+        .thenReturn(Optional.of(new TradeDecisionEvaluation(decision, updatedResults)));
+
+    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, today);
+    assertEquals(updatedResults.size(), existing.getRuleDetails().size());
+  }
+
+  private TradeRuleResult toResult(TradeRuleDetail detail) {
+    return TradeRuleResult.signal(
+        detail.ruleName(),
+        detail.action(),
+        TradeRuleCondition.valueOf(detail.condition()),
+        detail.values());
+  }
+
+  @Test
   void testExecuteUsesSelfProxyAndIsolatesPerTickerException() {
-    Ticker failingTicker =
-        Ticker.builder().tickerId(2L).tickerSymbol("FAIL").isActive(true).build();
+    Ticker failingTicker = Ticker.builder().tickerId(2L).tickerSymbol("FAIL").isActive(true).build();
     TradeDecisionCalculator proxyMock = mock(TradeDecisionCalculator.class);
     ReflectionTestUtils.setField(calculator, "self", proxyMock);
 
@@ -269,13 +489,16 @@ class TradeDecisionCalculatorTest {
         .thenReturn(List.of(failingTicker, ticker));
     doThrow(new RuntimeException("DB error"))
         .when(proxyMock)
-        .computeTradeDecisionsForTicker(eq(failingTicker), any(TradeDecisionIndicatorIds.class));
+        .computeTradeDecisionsForTicker(
+            eq(failingTicker), any(TradeDecisionIndicatorIds.class), any(LocalDate.class));
 
     calculator.execute(null);
 
     verify(proxyMock)
-        .computeTradeDecisionsForTicker(eq(failingTicker), any(TradeDecisionIndicatorIds.class));
+        .computeTradeDecisionsForTicker(
+            eq(failingTicker), any(TradeDecisionIndicatorIds.class), any(LocalDate.class));
     verify(proxyMock)
-        .computeTradeDecisionsForTicker(eq(ticker), any(TradeDecisionIndicatorIds.class));
+        .computeTradeDecisionsForTicker(
+            eq(ticker), any(TradeDecisionIndicatorIds.class), any(LocalDate.class));
   }
 }

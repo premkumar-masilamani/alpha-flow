@@ -3,11 +3,11 @@ import { describe, it, expect } from 'vitest';
 import TradeDecisionCard from './TradeDecisionCard';
 
 describe('TradeDecisionCard Component', () => {
-    it('renders prominent BUY/SELL/HOLD buttons and per-indicator value tables with color-coded setup', () => {
+    it('renders prominent BUY/SELL/HOLD buttons, right-aligned date badge, value tables, and plain setup column', () => {
         render(
             <TradeDecisionCard
                 decision={{
-                    date: '2026-11-28',
+                    date: '2026-11-30',
                     decision: 'BUY',
                     rules: [
                         {
@@ -37,20 +37,26 @@ describe('TradeDecisionCard Component', () => {
         expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByTestId('trade-decision-btn-sell')).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByTestId('trade-decision-btn-hold')).toHaveAttribute('aria-pressed', 'false');
-        expect(screen.getByText('2026-11-28')).toBeInTheDocument();
+        expect(screen.getByTestId('trade-decision-date')).toHaveTextContent('MON, NOV 30, 2026');
+
+        const mainTable = screen.getByTestId('trade-decision-rules-table');
+        expect(mainTable).toHaveTextContent('Indicator');
+        expect(mainTable).toHaveTextContent('Values');
+        expect(mainTable).toHaveTextContent('Setup');
+        expect(mainTable).toHaveTextContent('Decision');
+        expect(screen.getAllByText('Positive Crossover')).toHaveLength(2);
+        expect(screen.getByText('Uptick')).toBeInTheDocument();
 
         const macdTable = screen.getByTestId('rule-values-table-WEEKLY_MACD');
         expect(macdTable).toHaveTextContent('Value');
         expect(macdTable).toHaveTextContent('Previous');
         expect(macdTable).toHaveTextContent('Current');
-        expect(macdTable).toHaveTextContent('Setup');
         expect(macdTable).toHaveTextContent('MACD');
         expect(macdTable).toHaveTextContent('9.80');
         expect(macdTable).toHaveTextContent('12.34');
         expect(macdTable).toHaveTextContent('Signal');
         expect(macdTable).toHaveTextContent('10.00');
         expect(macdTable).toHaveTextContent('10.12');
-        expect(macdTable).toHaveTextContent('Positive Crossover');
 
         const stochTable = screen.getByTestId('rule-values-table-DAILY_STOCHASTIC');
         expect(stochTable).toHaveTextContent('%K');
@@ -59,13 +65,11 @@ describe('TradeDecisionCard Component', () => {
         expect(stochTable).toHaveTextContent('%D');
         expect(stochTable).toHaveTextContent('57.20');
         expect(stochTable).toHaveTextContent('58.10');
-        expect(stochTable).toHaveTextContent('Positive Crossover');
 
         const rsiTable = screen.getByTestId('rule-values-table-DAILY_RSI');
         expect(rsiTable).toHaveTextContent('RSI');
         expect(rsiTable).toHaveTextContent('57.80');
         expect(rsiTable).toHaveTextContent('61.45');
-        expect(rsiTable).toHaveTextContent('Uptick');
     });
 
     it('renders loading, empty, and error states gracefully', () => {

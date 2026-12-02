@@ -17,7 +17,10 @@ import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -84,10 +87,11 @@ public class TradeDecisionCalculator implements PipelineJob {
     List<Ticker> pendingTickers =
         dailyTradeDecisionRepository.findTickersWithPendingTradeDecisions();
     TradeDecisionCalculator proxy = (self != null) ? self : this;
+    LocalDate today = LocalDate.now(ZoneOffset.UTC);
 
     for (Ticker ticker : pendingTickers) {
       try {
-        proxy.computeTradeDecisionsForTicker(ticker, indicatorIds);
+        proxy.computeTradeDecisionsForTicker(ticker, indicatorIds, today);
       } catch (RuntimeException exception) {
         log.error(
             "Failed to compute trade decisions for ticker {}: {}",
@@ -100,9 +104,10 @@ public class TradeDecisionCalculator implements PipelineJob {
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void computeTradeDecisionsForTicker(
-      Ticker ticker, TradeDecisionIndicatorIds indicatorIds) {
-    LocalDate lastComputedDate =
-        dailyTradeDecisionRepository.findLatestPriceDateByTicker(ticker).orElse(null);
+      Ticker ticker, TradeDecisionIndicatorIds indicatorIds, LocalDate today) {
+    DailyTradeDecision latestDecision =
+        dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker).orElse(null);
+    LocalDate lastComputedDate = (latestDecision != null) ? latestDecision.getPriceDate() : null;
 
     LocalDate dailyFromDate =
         (lastComputedDate != null)
@@ -139,34 +144,39 @@ public class TradeDecisionCalculator implements PipelineJob {
       weeklyMacdByDate.put(indicator.getPriceDate(), indicator.getValues());
     }
 
+    List<DailyTradeDecision> decisionsToSave = new ArrayList<>();
+
+    if (latestDecision != null) {
+      LocalDate latestWeekMonday =
+          lastComputedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+      if (PipelineGating.isInProgressTradingWeek(latestWeekMonday, today)) {
+        refreshInProgressDecision(
+            latestDecision,
+            indicatorIds,
+            weeklyMacdByDate,
+            dailyStochasticByDate,
+            dailyRsiByDate,
+            decisionsToSave);
+      }
+    }
+
     NavigableSet<LocalDate> candidateDates =
         (lastComputedDate != null)
             ? dailyStochasticByDate.navigableKeySet().tailSet(lastComputedDate, false)
             : dailyStochasticByDate.navigableKeySet();
 
-    List<DailyTradeDecision> decisionsToSave = new ArrayList<>();
     for (LocalDate evaluationDate : candidateDates) {
       TradeDecisionContext context =
           TradeDecisionContextBuilder.buildContext(
               evaluationDate, indicatorIds, weeklyMacdByDate, dailyStochasticByDate, dailyRsiByDate);
       Optional<TradeDecisionEvaluation> evaluation = tradeDecisionEvaluator.evaluate(context);
       if (evaluation.isPresent()) {
-        List<TradeRuleDetail> ruleDetails =
-            evaluation.get().ruleResults().stream()
-                .map(
-                    ruleResult ->
-                        new TradeRuleDetail(
-                            ruleResult.ruleName(),
-                            ruleResult.action(),
-                            ruleResult.condition(),
-                            ruleResult.values()))
-                .toList();
         decisionsToSave.add(
             DailyTradeDecision.builder()
                 .ticker(ticker)
                 .priceDate(evaluationDate)
                 .decision(evaluation.get().decision())
-                .ruleDetails(ruleDetails)
+                .ruleDetails(toRuleDetails(evaluation.get()))
                 .build());
       } else {
         log.debug(
@@ -186,5 +196,75 @@ public class TradeDecisionCalculator implements PipelineJob {
       log.debug(
           "Ticker {}: No eligible daily trade decisions to persist.", ticker.getTickerSymbol());
     }
+  }
+
+  private void refreshInProgressDecision(
+      DailyTradeDecision latestDecision,
+      TradeDecisionIndicatorIds indicatorIds,
+      NavigableMap<LocalDate, Map<String, BigDecimal>> weeklyMacdByDate,
+      NavigableMap<LocalDate, Map<String, BigDecimal>> dailyStochasticByDate,
+      NavigableMap<LocalDate, Map<String, BigDecimal>> dailyRsiByDate,
+      List<DailyTradeDecision> decisionsToSave) {
+    TradeDecisionContext context =
+        TradeDecisionContextBuilder.buildContext(
+            latestDecision.getPriceDate(),
+            indicatorIds,
+            weeklyMacdByDate,
+            dailyStochasticByDate,
+            dailyRsiByDate);
+    Optional<TradeDecisionEvaluation> evaluation = tradeDecisionEvaluator.evaluate(context);
+    if (evaluation.isPresent()) {
+      List<TradeRuleDetail> updatedDetails = toRuleDetails(evaluation.get());
+      if (latestDecision.getDecision() != evaluation.get().decision()
+          || hasRuleDetailsChanged(latestDecision.getRuleDetails(), updatedDetails)) {
+        latestDecision.setDecision(evaluation.get().decision());
+        latestDecision.setRuleDetails(updatedDetails);
+        decisionsToSave.add(latestDecision);
+      }
+    }
+  }
+
+  private List<TradeRuleDetail> toRuleDetails(TradeDecisionEvaluation evaluation) {
+    return evaluation.ruleResults().stream()
+        .map(
+            ruleResult ->
+                new TradeRuleDetail(
+                    ruleResult.ruleName(),
+                    ruleResult.action(),
+                    ruleResult.condition(),
+                    ruleResult.values()))
+        .toList();
+  }
+
+  private boolean hasRuleDetailsChanged(
+      List<TradeRuleDetail> existing, List<TradeRuleDetail> updated) {
+    if (existing.size() != updated.size()) {
+      return true;
+    }
+    for (int i = 0; i < existing.size(); i++) {
+      TradeRuleDetail oldDetail = existing.get(i);
+      TradeRuleDetail newDetail = updated.get(i);
+      if (!oldDetail.ruleName().equals(newDetail.ruleName())
+          || oldDetail.action() != newDetail.action()
+          || !oldDetail.condition().equals(newDetail.condition())
+          || hasValuesChanged(oldDetail.values(), newDetail.values())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private boolean hasValuesChanged(
+      Map<String, BigDecimal> existing, Map<String, BigDecimal> updated) {
+    if (existing.size() != updated.size()) {
+      return true;
+    }
+    for (Map.Entry<String, BigDecimal> entry : updated.entrySet()) {
+      BigDecimal existingVal = existing.get(entry.getKey());
+      if (existingVal == null || existingVal.compareTo(entry.getValue()) != 0) {
+        return true;
+      }
+    }
+    return false;
   }
 }

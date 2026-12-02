@@ -49,12 +49,6 @@ const ROW_DECISION_BADGE_STYLES: Record<TradeAction, string> = {
     HOLD: 'bg-amber-950/60 border-amber-700/60 text-amber-300',
 };
 
-const SETUP_PILL_STYLES: Record<TradeAction, string> = {
-    BUY: 'bg-emerald-500/10 border-emerald-700/50 text-emerald-300',
-    SELL: 'bg-rose-500/10 border-rose-700/50 text-rose-300',
-    HOLD: 'bg-amber-500/10 border-amber-700/50 text-amber-300',
-};
-
 const formatRuleName = (ruleName: string): string => {
     return RULE_LABELS[ruleName] ?? ruleName.replace(/_/g, ' ');
 };
@@ -72,6 +66,28 @@ const formatCondition = (condition: string): string => {
         .split('_')
         .map((word) => (word.length > 0 ? word[0].toUpperCase() + word.slice(1) : word))
         .join(' ');
+};
+
+const formatDisplayDate = (dateStr: string): string => {
+    const parts = dateStr.split('T')[0].split('-');
+    if (parts.length !== 3) {
+        return dateStr;
+    }
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    const dateObj = new Date(year, month, day);
+    if (isNaN(dateObj.getTime())) {
+        return dateStr;
+    }
+    return dateObj
+        .toLocaleDateString('en-US', {
+            weekday: 'short',
+            month: 'short',
+            day: '2-digit',
+            year: 'numeric',
+        })
+        .toUpperCase();
 };
 
 interface ValueRow {
@@ -137,59 +153,65 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
             className="bg-slate-900/60 border border-slate-800 rounded-lg p-4 shadow-lg backdrop-blur flex flex-col gap-3"
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                    <h2 className="text-base font-bold text-white">Trade Decision</h2>
+                <h2 className="text-base font-bold text-white">Trade Decision</h2>
+
+                <div className="flex flex-wrap items-center gap-3">
+                    {loading ? (
+                        <span className="px-3 py-1.5 rounded-md border border-slate-700 bg-slate-800/70 text-xs text-slate-400 font-mono animate-pulse">
+                            Loading decision...
+                        </span>
+                    ) : error ? (
+                        <span className="px-3 py-1.5 rounded-md border border-rose-800/60 bg-rose-950/40 text-xs text-rose-300 font-mono">
+                            Decision unavailable
+                        </span>
+                    ) : decision ? (
+                        <div
+                            data-testid="trade-decision-badge"
+                            className="flex flex-wrap items-center gap-2.5"
+                            role="group"
+                            aria-label="Trade Decision Signal"
+                        >
+                            {TRADE_ACTIONS.map((action) => {
+                                const isActive = decision.decision === action;
+                                return (
+                                    <button
+                                        key={action}
+                                        type="button"
+                                        aria-pressed={isActive}
+                                        data-testid={`trade-decision-btn-${action.toLowerCase()}`}
+                                        className={`inline-flex items-center gap-2 px-6 py-2 rounded-lg border-2 text-sm font-extrabold font-mono tracking-widest uppercase transition-all cursor-default select-none ${
+                                            isActive
+                                                ? ACTIVE_BUTTON_STYLES[action]
+                                                : 'bg-slate-950/60 border-slate-800 text-slate-600 opacity-50'
+                                        }`}
+                                    >
+                                        <span
+                                            className={`w-2.5 h-2.5 rounded-full ${
+                                                isActive
+                                                    ? ACTIVE_DOT_STYLES[action]
+                                                    : 'bg-slate-700'
+                                            }`}
+                                        />
+                                        <span>{action}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <span className="px-3 py-1.5 rounded-md border border-slate-700 bg-slate-800/60 text-xs text-slate-400 font-mono">
+                            No Signal
+                        </span>
+                    )}
+
                     {decision && (
-                        <span className="text-xs font-mono text-slate-300 bg-slate-800/80 border border-slate-700 px-2.5 py-0.5 rounded font-semibold">
-                            {decision.date}
+                        <span
+                            data-testid="trade-decision-date"
+                            className="text-xs px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 font-semibold text-slate-300 font-mono"
+                        >
+                            {formatDisplayDate(decision.date)}
                         </span>
                     )}
                 </div>
-
-                {loading ? (
-                    <span className="px-3 py-1.5 rounded-md border border-slate-700 bg-slate-800/70 text-xs text-slate-400 font-mono animate-pulse">
-                        Loading decision...
-                    </span>
-                ) : error ? (
-                    <span className="px-3 py-1.5 rounded-md border border-rose-800/60 bg-rose-950/40 text-xs text-rose-300 font-mono">
-                        Decision unavailable
-                    </span>
-                ) : decision ? (
-                    <div
-                        data-testid="trade-decision-badge"
-                        className="flex flex-wrap items-center gap-2.5"
-                        role="group"
-                        aria-label="Trade Decision Signal"
-                    >
-                        {TRADE_ACTIONS.map((action) => {
-                            const isActive = decision.decision === action;
-                            return (
-                                <button
-                                    key={action}
-                                    type="button"
-                                    aria-pressed={isActive}
-                                    data-testid={`trade-decision-btn-${action.toLowerCase()}`}
-                                    className={`inline-flex items-center gap-2 px-6 py-2 rounded-lg border-2 text-sm font-extrabold font-mono tracking-widest uppercase transition-all cursor-default select-none ${
-                                        isActive
-                                            ? ACTIVE_BUTTON_STYLES[action]
-                                            : 'bg-slate-950/60 border-slate-800 text-slate-600 opacity-50'
-                                    }`}
-                                >
-                                    <span
-                                        className={`w-2.5 h-2.5 rounded-full ${
-                                            isActive ? ACTIVE_DOT_STYLES[action] : 'bg-slate-700'
-                                        }`}
-                                    />
-                                    <span>{action}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                ) : (
-                    <span className="px-3 py-1.5 rounded-md border border-slate-700 bg-slate-800/60 text-xs text-slate-400 font-mono">
-                        No Signal
-                    </span>
-                )}
             </div>
 
             {!loading && !error && decision && decision.rules.length > 0 && (
@@ -201,7 +223,8 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
                         <thead>
                             <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 uppercase tracking-wider text-[11px]">
                                 <th className="py-2 px-3 font-semibold w-52">Indicator</th>
-                                <th className="py-2 px-3 font-semibold">Evaluation</th>
+                                <th className="py-2 px-3 font-semibold">Values</th>
+                                <th className="py-2 px-3 font-semibold w-44">Setup</th>
                                 <th className="py-2 px-3 font-semibold text-right w-28">
                                     Decision
                                 </th>
@@ -221,7 +244,7 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
                                         <td className="py-2 px-3">
                                             <table
                                                 data-testid={`rule-values-table-${rule.ruleName}`}
-                                                className="w-full text-xs border border-slate-800/80 rounded-md overflow-hidden bg-slate-900/50"
+                                                className="w-full max-w-md text-xs border border-slate-800/80 rounded-md overflow-hidden bg-slate-900/50"
                                             >
                                                 <thead>
                                                     <tr className="bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-800/80">
@@ -234,13 +257,10 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
                                                         <th className="py-1 px-2.5 font-semibold text-right w-24">
                                                             Current
                                                         </th>
-                                                        <th className="py-1 px-2.5 font-semibold text-center">
-                                                            Setup
-                                                        </th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-slate-800/60">
-                                                    {valueRows.map((row, rowIndex) => (
+                                                    {valueRows.map((row) => (
                                                         <tr key={row.label}>
                                                             <td className="py-1.5 px-2.5 font-medium text-slate-300">
                                                                 {row.label}
@@ -253,24 +273,13 @@ export const TradeDecisionCard: React.FC<TradeDecisionCardProps> = ({
                                                             >
                                                                 {formatMetricNumber(row.current)}
                                                             </td>
-                                                            {rowIndex === 0 && (
-                                                                <td
-                                                                    rowSpan={valueRows.length}
-                                                                    className="py-1.5 px-2.5 text-center align-middle border-l border-slate-800/70"
-                                                                >
-                                                                    <span
-                                                                        className={`inline-block px-2.5 py-1 rounded border font-semibold text-[11px] whitespace-nowrap ${SETUP_PILL_STYLES[rule.action]}`}
-                                                                    >
-                                                                        {formatCondition(
-                                                                            rule.condition
-                                                                        )}
-                                                                    </span>
-                                                                </td>
-                                                            )}
                                                         </tr>
                                                     ))}
                                                 </tbody>
                                             </table>
+                                        </td>
+                                        <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
+                                            {formatCondition(rule.condition)}
                                         </td>
                                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                             <span
