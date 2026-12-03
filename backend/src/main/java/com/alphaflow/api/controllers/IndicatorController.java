@@ -1,5 +1,6 @@
 package com.alphaflow.api.controllers;
 
+import com.alphaflow.api.controllers.generic.PaginationConstants;
 import com.alphaflow.api.dtos.IndicatorConfigDto;
 import com.alphaflow.api.dtos.IndicatorSeriesDto;
 import com.alphaflow.api.services.IndicatorService;
@@ -37,10 +38,11 @@ public class IndicatorController {
   public List<IndicatorSeriesDto> getIndicatorSeries(
       @PathVariable String symbol,
       @RequestParam Timeframe timeframe,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "250") int size) {
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_PARAM) int page,
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE_PARAM) int size) {
 
-    int finalSize = Math.clamp(size, size, 1000);
+    int finalSize =
+        Math.clamp(size, PaginationConstants.MIN_PAGE_SIZE, PaginationConstants.MAX_PAGE_SIZE);
     Ticker ticker = tickerService.getTicker(symbol);
     return indicatorService.getIndicatorSeries(ticker, timeframe, page, finalSize);
   }

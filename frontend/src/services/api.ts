@@ -42,6 +42,7 @@ export const invalidateCandleCache = (symbol: string): void => {
 export const deleteTickerData = async (symbol: string): Promise<void> => {
     await axios.delete(`${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/data`);
     invalidateCandleCache(symbol);
+    invalidateTradeDecisionCache(symbol);
 };
 
 // The backend re-syncs prices hourly, so cache for at most an hour to avoid serving stale data.
@@ -69,7 +70,7 @@ export const getCandleData = async (
         return cached.data;
     }
 
-    const url = `${API_BASE_URL}/tickers/${symbol}/data`;
+    const url = `${API_BASE_URL}/tickers/${symbol}/prices`;
     const params: Record<string, string | number> = { timeframe: timeframe.toLowerCase(), page, size };
     const response = await axios.get(url, { params });
     candleDataCache.set(cacheKey, {data: response.data, timestamp: now});
@@ -280,6 +281,75 @@ export const getChartPatterns = async (
     const response = await axios.get(url, { params });
     return response.data;
 };
+
+export type TradeAction = 'BUY' | 'SELL' | 'HOLD';
+
+export interface TradeRuleVerdict {
+    ruleName: string;
+    action: TradeAction;
+    condition: string | null;
+    values?: Record<string, number>;
+}
+
+export interface LatestTradeDecision {
+    date: string;
+    decision: TradeAction;
+    rules: TradeRuleVerdict[];
+}
+
+export interface TradeDecisionPoint {
+    date: string;
+    decision: TradeAction;
+}
+
+const latestTradeDecisionCache = new Map<string, { data: LatestTradeDecision | null; timestamp: number }>();
+
+export const invalidateTradeDecisionCache = (symbol: string): void => {
+    latestTradeDecisionCache.delete(symbol);
+};
+
+export const getLatestTradeDecision = async (
+    symbol: string,
+    forceFresh = false
+): Promise<LatestTradeDecision | null> => {
+    const now = Date.now();
+    const cached = latestTradeDecisionCache.get(symbol);
+    if (!forceFresh && cached && (now - cached.timestamp < CACHE_DURATION)) {
+        latestTradeDecisionCache.delete(symbol);
+        latestTradeDecisionCache.set(symbol, cached);
+        return cached.data;
+    }
+
+    const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
+    const response = await axios.get<LatestTradeDecision[]>(url, {
+        params: { page: 0, size: 1 },
+    });
+    const data = Array.isArray(response.data) && response.data.length > 0
+        ? response.data[0]
+        : null;
+    latestTradeDecisionCache.set(symbol, { data, timestamp: now });
+
+    while (latestTradeDecisionCache.size > MAX_CACHE_ENTRIES) {
+        const oldestKey = latestTradeDecisionCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        latestTradeDecisionCache.delete(oldestKey);
+    }
+
+    return data;
+};
+
+export const getTradeDecisions = async (
+    symbol: string,
+    page: number = 0,
+    size: number = CHART_WINDOW
+): Promise<TradeDecisionPoint[]> => {
+    const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
+    const response = await axios.get<TradeDecisionPoint[]>(url, {
+        params: { page, size },
+    });
+    return response.data;
+};
+
 
 
 

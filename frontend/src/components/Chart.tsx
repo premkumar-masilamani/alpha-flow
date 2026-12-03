@@ -851,17 +851,22 @@ const Chart: React.FC<ChartProps> = ({
                         console.error('Failed to set indicator line data:', err);
                     }
 
-                    // Add hardcoded bounds lines for subpane oscillator series
-                    if (placement === 'oscillator') {
-                        let upper: number | undefined;
-                        let lower: number | undefined;
-                        if (series.type === 'RSI') {
-                            upper = 70;
-                            lower = 30;
-                        } else if (series.type === 'STOCHASTIC') {
-                            upper = 80;
-                            lower = 20;
+                    // Read configured upperBand / lowerBand bounds once per oscillator (on primary line)
+                    if (placement === 'oscillator' && (output.name === 'value' || output.name === 'k')) {
+                        const parsedParams: Record<string, number> = {};
+                        if (series.params) {
+                            for (const pair of series.params.split(',')) {
+                                const [key, rawValue] = pair.split('=');
+                                if (key && rawValue !== undefined) {
+                                    const numericValue = Number(rawValue.trim());
+                                    if (!Number.isNaN(numericValue)) {
+                                        parsedParams[key.trim()] = numericValue;
+                                    }
+                                }
+                            }
                         }
+                        const upper = parsedParams.upperBand;
+                        const lower = parsedParams.lowerBand;
 
                         if (upper !== undefined && upper !== null) {
                             line.createPriceLine({
@@ -885,7 +890,7 @@ const Chart: React.FC<ChartProps> = ({
                         }
 
                         // Attach the shaded background primitive for RSI and Stochastic bounds
-                        if ((series.type === 'RSI' || series.type === 'STOCHASTIC') && (output.name === 'value' || output.name === 'k')) {
+                        if (series.type === 'RSI' || series.type === 'STOCHASTIC') {
                             if (upper !== undefined && upper !== null && lower !== undefined && lower !== null) {
                                 const bandColor = series.type === 'RSI'
                                     ? 'rgba(168, 85, 247, 0.1)' // RSI Purple with 10% opacity

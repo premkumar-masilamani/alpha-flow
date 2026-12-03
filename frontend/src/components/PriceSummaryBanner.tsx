@@ -114,7 +114,7 @@ export const PriceSummaryBanner: React.FC<PriceSummaryBannerProps> = ({
           </div>
         )}
         {date && date !== "N/A" && (
-          <span className="px-2.5 py-1 text-xs font-bold uppercase select-none rounded bg-blue-900/40 border border-blue-800/50 text-blue-300 font-mono">
+          <span className="text-xs px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 font-semibold text-slate-300 font-mono select-none">
             {date}
           </span>
         )}

@@ -66,13 +66,13 @@ class ChartPatternControllerTest {
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("AAPL").build();
 
     when(tickerService.getTicker("AAPL")).thenReturn(ticker);
-    when(service.getPatterns(ticker, Timeframe.WEEKLY, PRICE_DATE, null, 0, 250))
+    when(service.getPatterns(ticker, Timeframe.WEEKLY, PRICE_DATE, null, 0, 1000))
         .thenReturn(List.of());
 
     ChartPatternController controller = new ChartPatternController(service, tickerService);
 
     List<ChartPatternDto> result =
-        controller.getChartPatterns("AAPL", Timeframe.WEEKLY, PRICE_DATE, null, 0, 500);
+        controller.getChartPatterns("AAPL", Timeframe.WEEKLY, PRICE_DATE, null, 0, 5000);
 
     assertEquals(0, result.size());
   }
