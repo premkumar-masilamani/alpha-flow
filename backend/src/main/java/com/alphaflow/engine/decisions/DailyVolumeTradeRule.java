@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 public class DailyVolumeTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "DAILY_VOLUME";
-  public static final int REQUIRED_BARS = 2;
+  public static final int REQUIRED_BARS = 1;
 
   @Override
   public String getRuleName() {
@@ -40,24 +40,14 @@ public class DailyVolumeTradeRule implements TradeRule {
 
     if (candles.size() >= REQUIRED_BARS && volumeSmaBars.size() >= REQUIRED_BARS) {
       DailyCandleSnapshot currentCandle = candles.getLast();
-      DailyCandleSnapshot previousCandle = candles.get(candles.size() - 2);
-      String valueKey = IndicatorValueKey.VALUE.getValue();
-      BigDecimal currentSma = volumeSmaBars.getLast().get(valueKey);
-      BigDecimal previousSma = volumeSmaBars.get(volumeSmaBars.size() - 2).get(valueKey);
+      BigDecimal currentSma = volumeSmaBars.getLast().get(IndicatorValueKey.VALUE.getValue());
 
       if (currentCandle.open() != null
           && currentCandle.close() != null
           && currentCandle.volume() != null
-          && previousCandle.volume() != null
-          && currentSma != null
-          && previousSma != null) {
+          && currentSma != null) {
         return evaluateValues(
-            currentCandle.open(),
-            currentCandle.close(),
-            currentCandle.volume(),
-            previousCandle.volume(),
-            currentSma,
-            previousSma);
+            currentCandle.open(), currentCandle.close(), currentCandle.volume(), currentSma);
       } else {
         return TradeRuleResult.insufficient(RULE_NAME);
       }
@@ -67,18 +57,11 @@ public class DailyVolumeTradeRule implements TradeRule {
   }
 
   private TradeRuleResult evaluateValues(
-      BigDecimal open,
-      BigDecimal close,
-      BigDecimal currentVolume,
-      BigDecimal previousVolume,
-      BigDecimal currentSma,
-      BigDecimal previousSma) {
+      BigDecimal open, BigDecimal close, BigDecimal currentVolume, BigDecimal currentSma) {
     Map<String, BigDecimal> values =
         Map.of(
             TradeRuleValueKey.VOLUME.getValue(), currentVolume,
-            TradeRuleValueKey.PREV_VOLUME.getValue(), previousVolume,
-            TradeRuleValueKey.VOLUME_SMA.getValue(), currentSma,
-            TradeRuleValueKey.PREV_VOLUME_SMA.getValue(), previousSma);
+            TradeRuleValueKey.VOLUME_SMA.getValue(), currentSma);
 
     if (currentVolume.compareTo(currentSma) > 0) {
       int candleDirection = close.compareTo(open);

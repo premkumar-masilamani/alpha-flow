@@ -11,7 +11,6 @@ import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
@@ -19,14 +18,6 @@ import org.junit.jupiter.api.Test;
 
 class TradeDecisionContextBuilderTest {
 
-  private static final Map<String, Integer> MACD_PARAMS =
-      Map.of(
-          IndicatorParamKey.FAST.getValue(),
-          12,
-          IndicatorParamKey.SLOW.getValue(),
-          26,
-          IndicatorParamKey.SIGNAL.getValue(),
-          9);
   private static final Map<String, Integer> FULL_STOCH_PARAMS =
       Map.of(
           IndicatorParamKey.K.getValue(),
@@ -52,77 +43,7 @@ class TradeDecisionContextBuilderTest {
           new BigDecimal("80"), new BigDecimal("20"), new BigDecimal("70"), new BigDecimal("30"));
 
   @Test
-  void testResolveIndicatorIdsSucceedsWhenAllRequiredDefinitionsPresent() {
-    List<IndicatorDefinition> definitions =
-        List.of(
-            emaDef(43L, 26),
-            emaDef(41L, 5),
-            emaDef(42L, 13),
-            IndicatorDefinition.builder()
-                .indicatorDefinitionId(2L)
-                .indicatorType(IndicatorType.MACD)
-                .source(PriceSource.VOLUME)
-                .params(MACD_PARAMS)
-                .build(),
-            IndicatorDefinition.builder()
-                .indicatorDefinitionId(3L)
-                .indicatorType(IndicatorType.EMA)
-                .source(PriceSource.VOLUME)
-                .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 10))
-                .build(),
-            IndicatorDefinition.builder()
-                .indicatorDefinitionId(10L)
-                .indicatorType(IndicatorType.MACD)
-                .source(PriceSource.CLOSE)
-                .params(MACD_PARAMS)
-                .build(),
-            IndicatorDefinition.builder()
-                .indicatorDefinitionId(20L)
-                .indicatorType(IndicatorType.STOCHASTIC)
-                .source(PriceSource.CLOSE)
-                .params(FULL_STOCH_PARAMS)
-                .build(),
-            IndicatorDefinition.builder()
-                .indicatorDefinitionId(30L)
-                .indicatorType(IndicatorType.RSI)
-                .source(PriceSource.CLOSE)
-                .params(FULL_RSI_PARAMS)
-                .build(),
-            IndicatorDefinition.builder()
-                .indicatorDefinitionId(50L)
-                .indicatorType(IndicatorType.SMA)
-                .source(PriceSource.VOLUME)
-                .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 20))
-                .build());
-
-    TradeDecisionIndicatorIds ids = TradeDecisionContextBuilder.resolveIndicatorIds(definitions);
-    assertEquals(10L, ids.macdDefinitionId());
-    assertEquals(20L, ids.stochasticDefinitionId());
-    assertEquals(30L, ids.rsiDefinitionId());
-    assertEquals(41L, ids.emaFastDefinitionId());
-    assertEquals(42L, ids.emaMediumDefinitionId());
-    assertEquals(43L, ids.emaSlowDefinitionId());
-    assertEquals(50L, ids.volumeSmaDefinitionId());
-    assertEquals(List.of(20L, 30L, 41L, 42L, 43L, 50L), ids.dailyDefinitionIds());
-    assertEquals(new BigDecimal("80"), ids.oscillatorBands().stochasticUpperBand());
-    assertEquals(new BigDecimal("20"), ids.oscillatorBands().stochasticLowerBand());
-    assertEquals(new BigDecimal("70"), ids.oscillatorBands().rsiUpperBand());
-    assertEquals(new BigDecimal("30"), ids.oscillatorBands().rsiLowerBand());
-  }
-
-  @Test
-  void testResolveIndicatorIdsThrowsWhenMissingAmbiguousOrInvalidConfig() {
-    assertThrows(
-        IllegalStateException.class,
-        () -> TradeDecisionContextBuilder.resolveIndicatorIds(List.of()));
-
-    IndicatorDefinition macdDef =
-        IndicatorDefinition.builder()
-            .indicatorDefinitionId(10L)
-            .indicatorType(IndicatorType.MACD)
-            .source(PriceSource.CLOSE)
-            .params(MACD_PARAMS)
-            .build();
+  void testResolveOscillatorBandsSucceedsAndValidatesErrors() {
     IndicatorDefinition stochValid =
         IndicatorDefinition.builder()
             .indicatorDefinitionId(20L)
@@ -137,43 +58,14 @@ class TradeDecisionContextBuilderTest {
             .source(PriceSource.CLOSE)
             .params(FULL_RSI_PARAMS)
             .build();
-    IndicatorDefinition volSmaDef =
-        IndicatorDefinition.builder()
-            .indicatorDefinitionId(50L)
-            .indicatorType(IndicatorType.SMA)
-            .source(PriceSource.VOLUME)
-            .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 20))
-            .build();
 
-    // Missing EMA definitions (only 2 instead of 3)
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            TradeDecisionContextBuilder.resolveIndicatorIds(
-                List.of(macdDef, stochValid, rsiValid, emaDef(41L, 5), emaDef(42L, 13), volSmaDef)));
+    OscillatorBands bands =
+        TradeDecisionContextBuilder.resolveOscillatorBands(stochValid, rsiValid);
+    assertEquals(new BigDecimal("80"), bands.stochasticUpperBand());
+    assertEquals(new BigDecimal("20"), bands.stochasticLowerBand());
+    assertEquals(new BigDecimal("70"), bands.rsiUpperBand());
+    assertEquals(new BigDecimal("30"), bands.rsiLowerBand());
 
-    // EMA missing period param
-    IndicatorDefinition emaMissingPeriod =
-        IndicatorDefinition.builder()
-            .indicatorDefinitionId(43L)
-            .indicatorType(IndicatorType.EMA)
-            .source(PriceSource.CLOSE)
-            .params(Map.of())
-            .build();
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            TradeDecisionContextBuilder.resolveIndicatorIds(
-                List.of(
-                    macdDef,
-                    stochValid,
-                    rsiValid,
-                    emaDef(41L, 5),
-                    emaDef(42L, 13),
-                    emaMissingPeriod,
-                    volSmaDef)));
-
-    // Missing Stochastic bands
     IndicatorDefinition stochWithoutBands =
         IndicatorDefinition.builder()
             .indicatorDefinitionId(20L)
@@ -183,18 +75,8 @@ class TradeDecisionContextBuilderTest {
             .build();
     assertThrows(
         IllegalStateException.class,
-        () ->
-            TradeDecisionContextBuilder.resolveIndicatorIds(
-                List.of(
-                    macdDef,
-                    stochWithoutBands,
-                    rsiValid,
-                    emaDef(41L, 5),
-                    emaDef(42L, 13),
-                    emaDef(43L, 26),
-                    volSmaDef)));
+        () -> TradeDecisionContextBuilder.resolveOscillatorBands(stochWithoutBands, rsiValid));
 
-    // Inverted Stochastic bands
     IndicatorDefinition stochInvertedBands =
         IndicatorDefinition.builder()
             .indicatorDefinitionId(20L)
@@ -209,16 +91,7 @@ class TradeDecisionContextBuilderTest {
             .build();
     assertThrows(
         IllegalStateException.class,
-        () ->
-            TradeDecisionContextBuilder.resolveIndicatorIds(
-                List.of(
-                    macdDef,
-                    stochInvertedBands,
-                    rsiValid,
-                    emaDef(41L, 5),
-                    emaDef(42L, 13),
-                    emaDef(43L, 26),
-                    volSmaDef)));
+        () -> TradeDecisionContextBuilder.resolveOscillatorBands(stochInvertedBands, rsiValid));
   }
 
   @Test
@@ -260,16 +133,10 @@ class TradeDecisionContextBuilderTest {
 
     NavigableMap<LocalDate, DailyCandleSnapshot> dailyCandles = new TreeMap<>();
     dailyCandles.put(
-        LocalDate.of(2026, 11, 25),
-        new DailyCandleSnapshot(
-            new BigDecimal("100"), new BigDecimal("102"), new BigDecimal("1400000")));
-    dailyCandles.put(
         LocalDate.of(2026, 11, 26),
         new DailyCandleSnapshot(
             new BigDecimal("102"), new BigDecimal("106"), new BigDecimal("2100000")));
 
-    TradeDecisionIndicatorIds config =
-        new TradeDecisionIndicatorIds(10L, 20L, 30L, 41L, 42L, 43L, 50L, DEFAULT_BANDS);
     TradeDecisionSeriesBundle series =
         new TradeDecisionSeriesBundle(
             weeklyMacd,
@@ -282,7 +149,7 @@ class TradeDecisionContextBuilderTest {
             dailyCandles);
 
     TradeDecisionContext context =
-        TradeDecisionContextBuilder.buildContext(LocalDate.of(2026, 11, 26), config, series);
+        TradeDecisionContextBuilder.buildContext(LocalDate.of(2026, 11, 26), DEFAULT_BANDS, series);
 
     assertEquals(2, context.weeklyMacdBars().size());
     assertEquals(new BigDecimal("3"), context.weeklyMacdBars().getFirst().get(macdKey));
@@ -300,8 +167,8 @@ class TradeDecisionContextBuilderTest {
     assertEquals(2, context.dailyEmaWindow().mediumBars().size());
     assertEquals(2, context.dailyEmaWindow().slowBars().size());
 
-    assertEquals(2, context.dailyVolumeSmaBars().size());
-    assertEquals(2, context.dailyCandles().size());
+    assertEquals(1, context.dailyVolumeSmaBars().size());
+    assertEquals(1, context.dailyCandles().size());
     assertEquals(new BigDecimal("2100000"), context.dailyCandles().getLast().volume());
     assertEquals(new BigDecimal("80"), context.oscillatorBands().stochasticUpperBand());
     assertEquals(new BigDecimal("30"), context.oscillatorBands().rsiLowerBand());
@@ -309,8 +176,6 @@ class TradeDecisionContextBuilderTest {
 
   @Test
   void testBuildContextReturnsEmptyDailyListsWhenDateMissing() {
-    TradeDecisionIndicatorIds config =
-        new TradeDecisionIndicatorIds(10L, 20L, 30L, 41L, 42L, 43L, 50L, DEFAULT_BANDS);
     TradeDecisionSeriesBundle emptySeries =
         new TradeDecisionSeriesBundle(
             new TreeMap<>(),
@@ -323,7 +188,8 @@ class TradeDecisionContextBuilderTest {
             new TreeMap<>());
 
     TradeDecisionContext context =
-        TradeDecisionContextBuilder.buildContext(LocalDate.of(2026, 11, 26), config, emptySeries);
+        TradeDecisionContextBuilder.buildContext(
+            LocalDate.of(2026, 11, 26), DEFAULT_BANDS, emptySeries);
 
     assertTrue(context.weeklyMacdBars().isEmpty());
     assertTrue(context.dailyStochasticBars().isEmpty());
@@ -331,14 +197,5 @@ class TradeDecisionContextBuilderTest {
     assertTrue(context.dailyEmaWindow().fastBars().isEmpty());
     assertTrue(context.dailyVolumeSmaBars().isEmpty());
     assertTrue(context.dailyCandles().isEmpty());
-  }
-
-  private IndicatorDefinition emaDef(Long id, int period) {
-    return IndicatorDefinition.builder()
-        .indicatorDefinitionId(id)
-        .indicatorType(IndicatorType.EMA)
-        .source(PriceSource.CLOSE)
-        .params(Map.of(IndicatorParamKey.PERIOD.getValue(), period))
-        .build();
   }
 }

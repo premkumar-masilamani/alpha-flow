@@ -16,11 +16,9 @@ import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
-import com.alphaflow.engine.decisions.OscillatorBands;
 import com.alphaflow.engine.decisions.TradeDecisionContext;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
-import com.alphaflow.engine.decisions.TradeDecisionIndicatorIds;
 import com.alphaflow.engine.decisions.TradeRuleResult;
 import com.alphaflow.engine.decisions.WeeklyMacdTradeRule;
 import com.alphaflow.persistence.entities.DailyIndicator;
@@ -65,7 +63,6 @@ class TradeDecisionCalculatorTest {
   private IndicatorDefinition emaMediumDef;
   private IndicatorDefinition emaSlowDef;
   private IndicatorDefinition volumeSmaDef;
-  private TradeDecisionIndicatorIds indicatorIds;
 
   @BeforeEach
   void setUp() {
@@ -161,14 +158,19 @@ class TradeDecisionCalculatorTest {
             .params(Map.of(IndicatorParamKey.PERIOD.getValue(), 20))
             .build();
 
-    OscillatorBands bands =
-        new OscillatorBands(
-            new BigDecimal("80"), new BigDecimal("20"), new BigDecimal("70"), new BigDecimal("30"));
-    indicatorIds = new TradeDecisionIndicatorIds(10L, 20L, 30L, 41L, 42L, 43L, 50L, bands);
-
-    when(indicatorDefinitions.getDefinitions())
-        .thenReturn(
-            List.of(macdDef, stochDef, rsiDef, emaFastDef, emaMediumDef, emaSlowDef, volumeSmaDef));
+    when(indicatorDefinitions.getUniqueDefinition(IndicatorType.MACD, PriceSource.CLOSE))
+        .thenReturn(macdDef);
+    when(indicatorDefinitions.getUniqueDefinition(IndicatorType.STOCHASTIC, PriceSource.CLOSE))
+        .thenReturn(stochDef);
+    when(indicatorDefinitions.getUniqueDefinition(IndicatorType.RSI, PriceSource.CLOSE))
+        .thenReturn(rsiDef);
+    when(indicatorDefinitions.getDefinitionsSortedByPeriod(
+            IndicatorType.EMA,
+            PriceSource.CLOSE,
+            TradeDecisionCalculator.EXPECTED_EMA_DEFINITIONS))
+        .thenReturn(List.of(emaFastDef, emaMediumDef, emaSlowDef));
+    when(indicatorDefinitions.getUniqueDefinition(IndicatorType.SMA, PriceSource.VOLUME))
+        .thenReturn(volumeSmaDef);
     when(dailyPriceRepository.findByTickerAndPriceDateGreaterThanEqualOrderByPriceDateAsc(
             eq(ticker), any(LocalDate.class)))
         .thenReturn(List.of());
@@ -351,7 +353,7 @@ class TradeDecisionCalculatorTest {
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
         .thenReturn(Optional.empty());
 
-    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, LocalDate.of(2026, 12, 2));
+    calculator.computeTradeDecisionsForTicker(ticker, LocalDate.of(2026, 12, 2));
 
     verify(dailyTradeDecisionRepository, never()).saveAll(any());
   }
@@ -395,7 +397,7 @@ class TradeDecisionCalculatorTest {
         .thenReturn(Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of(updatedResult))));
 
     LocalDate wednesday = LocalDate.of(2026, 12, 2);
-    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, wednesday);
+    calculator.computeTradeDecisionsForTicker(ticker, wednesday);
 
     ArgumentCaptor<List<DailyTradeDecision>> captor = ArgumentCaptor.forClass(List.class);
     verify(dailyTradeDecisionRepository).saveAll(captor.capture());
@@ -444,13 +446,13 @@ class TradeDecisionCalculatorTest {
         .thenReturn(Optional.of(new TradeDecisionEvaluation(TradeAction.BUY, List.of(sameResult))));
 
     LocalDate wednesday = LocalDate.of(2026, 12, 2);
-    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, wednesday);
+    calculator.computeTradeDecisionsForTicker(ticker, wednesday);
     verify(dailyTradeDecisionRepository, never()).saveAll(any());
 
     // Evaluator returns empty -> no save
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
         .thenReturn(Optional.empty());
-    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, wednesday);
+    calculator.computeTradeDecisionsForTicker(ticker, wednesday);
     verify(dailyTradeDecisionRepository, never()).saveAll(any());
   }
 
@@ -546,7 +548,7 @@ class TradeDecisionCalculatorTest {
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
         .thenReturn(Optional.of(new TradeDecisionEvaluation(decision, updatedResults)));
 
-    calculator.computeTradeDecisionsForTicker(ticker, indicatorIds, today);
+    calculator.computeTradeDecisionsForTicker(ticker, today);
     assertEquals(updatedResults.size(), existing.getRuleDetails().size());
   }
 
@@ -568,16 +570,11 @@ class TradeDecisionCalculatorTest {
         .thenReturn(List.of(failingTicker, ticker));
     doThrow(new RuntimeException("DB error"))
         .when(proxyMock)
-        .computeTradeDecisionsForTicker(
-            eq(failingTicker), any(TradeDecisionIndicatorIds.class), any(LocalDate.class));
+        .computeTradeDecisionsForTicker(eq(failingTicker), any(LocalDate.class));
 
     calculator.execute(null);
 
-    verify(proxyMock)
-        .computeTradeDecisionsForTicker(
-            eq(failingTicker), any(TradeDecisionIndicatorIds.class), any(LocalDate.class));
-    verify(proxyMock)
-        .computeTradeDecisionsForTicker(
-            eq(ticker), any(TradeDecisionIndicatorIds.class), any(LocalDate.class));
+    verify(proxyMock).computeTradeDecisionsForTicker(eq(failingTicker), any(LocalDate.class));
+    verify(proxyMock).computeTradeDecisionsForTicker(eq(ticker), any(LocalDate.class));
   }
 }

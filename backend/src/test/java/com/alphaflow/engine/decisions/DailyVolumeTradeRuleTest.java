@@ -32,9 +32,7 @@ class DailyVolumeTradeRuleTest {
   @Test
   void testGreenCandleWithHeavyVolumeReturnsBuy() {
     TradeDecisionContext context =
-        contextWith(
-            List.of(candle("100", "102", "1000000"), candle("102", "105", "2500000")),
-            List.of(smaBar("1500000"), smaBar("1600000")));
+        contextWith(List.of(candle("102", "105", "2500000")), List.of(smaBar("1600000")));
     TradeRuleResult result = rule.evaluate(context);
 
     assertTrue(result.sufficientData());
@@ -43,20 +41,14 @@ class DailyVolumeTradeRuleTest {
     assertEquals(
         new BigDecimal("2500000"), result.values().get(TradeRuleValueKey.VOLUME.getValue()));
     assertEquals(
-        new BigDecimal("1000000"), result.values().get(TradeRuleValueKey.PREV_VOLUME.getValue()));
-    assertEquals(
         new BigDecimal("1600000"), result.values().get(TradeRuleValueKey.VOLUME_SMA.getValue()));
-    assertEquals(
-        new BigDecimal("1500000"),
-        result.values().get(TradeRuleValueKey.PREV_VOLUME_SMA.getValue()));
+    assertEquals(2, result.values().size());
   }
 
   @Test
   void testRedCandleWithHeavyVolumeReturnsSell() {
     TradeDecisionContext context =
-        contextWith(
-            List.of(candle("100", "102", "1000000"), candle("105", "101", "2500000")),
-            List.of(smaBar("1500000"), smaBar("1600000")));
+        contextWith(List.of(candle("105", "101", "2500000")), List.of(smaBar("1600000")));
     TradeRuleResult result = rule.evaluate(context);
 
     assertTrue(result.sufficientData());
@@ -66,32 +58,23 @@ class DailyVolumeTradeRuleTest {
 
   @Test
   void testDojiOrNonHeavyVolumeReturnsDefaultHoldWithNullCondition() {
-    // Doji candle (open == close) with heavy volume -> HOLD
     TradeRuleResult doji =
         rule.evaluate(
-            contextWith(
-                List.of(candle("100", "101", "1000000"), candle("105", "105", "2500000")),
-                List.of(smaBar("1500000"), smaBar("1600000"))));
+            contextWith(List.of(candle("105", "105", "2500000")), List.of(smaBar("1600000"))));
     assertTrue(doji.sufficientData());
     assertEquals(TradeAction.HOLD, doji.action());
     assertNull(doji.condition());
 
-    // Volume equal to SMA -> not heavy -> HOLD
     TradeRuleResult equalVol =
         rule.evaluate(
-            contextWith(
-                List.of(candle("100", "101", "1000000"), candle("102", "108", "1600000")),
-                List.of(smaBar("1500000"), smaBar("1600000"))));
+            contextWith(List.of(candle("102", "108", "1600000")), List.of(smaBar("1600000"))));
     assertTrue(equalVol.sufficientData());
     assertEquals(TradeAction.HOLD, equalVol.action());
     assertNull(equalVol.condition());
 
-    // Volume below SMA -> HOLD
     TradeRuleResult lightVol =
         rule.evaluate(
-            contextWith(
-                List.of(candle("100", "101", "1000000"), candle("108", "102", "1200000")),
-                List.of(smaBar("1500000"), smaBar("1600000"))));
+            contextWith(List.of(candle("108", "102", "1200000")), List.of(smaBar("1600000"))));
     assertTrue(lightVol.sufficientData());
     assertEquals(TradeAction.HOLD, lightVol.action());
     assertNull(lightVol.condition());
@@ -100,12 +83,11 @@ class DailyVolumeTradeRuleTest {
   @Test
   void testInsufficientBarsOrNullFieldsReturnInsufficient() {
     DailyCandleSnapshot validCandle = candle("100", "105", "2000000");
-    List<DailyCandleSnapshot> twoCandles = List.of(validCandle, validCandle);
-    List<Map<String, BigDecimal>> twoSmas = List.of(smaBar("1500000"), smaBar("1500000"));
+    List<DailyCandleSnapshot> oneCandle = List.of(validCandle);
+    List<Map<String, BigDecimal>> oneSma = List.of(smaBar("1500000"));
 
-    assertFalse(rule.evaluate(contextWith(List.of(validCandle), twoSmas)).sufficientData());
-    assertFalse(
-        rule.evaluate(contextWith(twoCandles, List.of(smaBar("1500000")))).sufficientData());
+    assertFalse(rule.evaluate(contextWith(List.of(), oneSma)).sufficientData());
+    assertFalse(rule.evaluate(contextWith(oneCandle, List.of())).sufficientData());
 
     DailyCandleSnapshot nullOpen =
         new DailyCandleSnapshot(null, BigDecimal.TEN, BigDecimal.valueOf(2000));
@@ -113,17 +95,10 @@ class DailyVolumeTradeRuleTest {
         new DailyCandleSnapshot(BigDecimal.TEN, null, BigDecimal.valueOf(2000));
     DailyCandleSnapshot nullVol = new DailyCandleSnapshot(BigDecimal.TEN, BigDecimal.TEN, null);
 
-    assertFalse(rule.evaluate(contextWith(List.of(validCandle, nullOpen), twoSmas)).sufficientData());
-    assertFalse(
-        rule.evaluate(contextWith(List.of(validCandle, nullClose), twoSmas)).sufficientData());
-    assertFalse(rule.evaluate(contextWith(List.of(validCandle, nullVol), twoSmas)).sufficientData());
-    assertFalse(rule.evaluate(contextWith(List.of(nullVol, validCandle), twoSmas)).sufficientData());
-    assertFalse(
-        rule.evaluate(contextWith(twoCandles, List.of(smaBar("1500000"), Map.of())))
-            .sufficientData());
-    assertFalse(
-        rule.evaluate(contextWith(twoCandles, List.of(Map.of(), smaBar("1500000"))))
-            .sufficientData());
+    assertFalse(rule.evaluate(contextWith(List.of(nullOpen), oneSma)).sufficientData());
+    assertFalse(rule.evaluate(contextWith(List.of(nullClose), oneSma)).sufficientData());
+    assertFalse(rule.evaluate(contextWith(List.of(nullVol), oneSma)).sufficientData());
+    assertFalse(rule.evaluate(contextWith(oneCandle, List.of(Map.of()))).sufficientData());
   }
 
   private TradeDecisionContext contextWith(

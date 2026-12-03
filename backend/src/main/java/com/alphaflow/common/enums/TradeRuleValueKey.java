@@ -15,15 +15,10 @@ public enum TradeRuleValueKey {
   RSI("rsi"),
   PREV_RSI("prevRsi"),
   EMA_FAST("emaFast"),
-  PREV_EMA_FAST("prevEmaFast"),
   EMA_MEDIUM("emaMedium"),
-  PREV_EMA_MEDIUM("prevEmaMedium"),
   EMA_SLOW("emaSlow"),
-  PREV_EMA_SLOW("prevEmaSlow"),
   VOLUME("volume"),
-  PREV_VOLUME("prevVolume"),
-  VOLUME_SMA("volumeSma"),
-  PREV_VOLUME_SMA("prevVolumeSma");
+  VOLUME_SMA("volumeSma");
 
   private final String value;
 

@@ -81,11 +81,8 @@ public class DailyEmaAlignmentTradeRule implements TradeRule {
     Map<String, BigDecimal> values =
         Map.of(
             TradeRuleValueKey.EMA_FAST.getValue(), currentFast,
-            TradeRuleValueKey.PREV_EMA_FAST.getValue(), fastValues.get(lastIndex - 1),
             TradeRuleValueKey.EMA_MEDIUM.getValue(), currentMedium,
-            TradeRuleValueKey.PREV_EMA_MEDIUM.getValue(), mediumValues.get(lastIndex - 1),
-            TradeRuleValueKey.EMA_SLOW.getValue(), currentSlow,
-            TradeRuleValueKey.PREV_EMA_SLOW.getValue(), slowValues.get(lastIndex - 1));
+            TradeRuleValueKey.EMA_SLOW.getValue(), currentSlow);
 
     boolean inPositiveState =
         currentFast.compareTo(currentMedium) > 0 && currentFast.compareTo(currentSlow) > 0;

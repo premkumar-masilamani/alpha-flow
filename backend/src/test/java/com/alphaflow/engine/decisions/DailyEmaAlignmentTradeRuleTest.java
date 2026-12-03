@@ -44,14 +44,9 @@ class DailyEmaAlignmentTradeRuleTest {
     assertEquals(TradeRuleCondition.EMA_POSITIVE_CROSSOVER.name(), result.condition());
     assertEquals(new BigDecimal("112"), result.values().get(TradeRuleValueKey.EMA_FAST.getValue()));
     assertEquals(
-        new BigDecimal("110"), result.values().get(TradeRuleValueKey.PREV_EMA_FAST.getValue()));
-    assertEquals(
         new BigDecimal("103"), result.values().get(TradeRuleValueKey.EMA_MEDIUM.getValue()));
-    assertEquals(
-        new BigDecimal("102"), result.values().get(TradeRuleValueKey.PREV_EMA_MEDIUM.getValue()));
     assertEquals(new BigDecimal("105"), result.values().get(TradeRuleValueKey.EMA_SLOW.getValue()));
-    assertEquals(
-        new BigDecimal("105"), result.values().get(TradeRuleValueKey.PREV_EMA_SLOW.getValue()));
+    assertEquals(3, result.values().size());
   }
 
   @Test
