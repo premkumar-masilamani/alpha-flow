@@ -51,8 +51,6 @@ describe('App Component', () => {
         vi.mocked(api.getTechnicalAnalysis).mockResolvedValue({
             symbol: 'NIFTY50',
             candle: null,
-            dailyIndicators: [],
-            weeklyIndicators: [],
         });
         vi.mocked(api.getCandlestickPatterns).mockResolvedValue([]);
         vi.mocked(api.getChartPatterns).mockResolvedValue([]);
@@ -85,8 +83,6 @@ describe('App Component', () => {
                 close: 22700.0,
                 vol: 5000000,
             },
-            dailyIndicators: [],
-            weeklyIndicators: [],
         });
         vi.mocked(api.getSupportResistances).mockResolvedValue([
             {
@@ -202,8 +198,6 @@ describe('App Component', () => {
         vi.mocked(api.getTechnicalAnalysis).mockResolvedValue({
             symbol: 'NIFTY50',
             candle: null,
-            dailyIndicators: [],
-            weeklyIndicators: [],
         });
         vi.mocked(api.getCandleData).mockResolvedValue([]);
 

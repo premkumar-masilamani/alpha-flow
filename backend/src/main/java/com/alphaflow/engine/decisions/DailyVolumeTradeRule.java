@@ -29,11 +29,6 @@ public class DailyVolumeTradeRule implements TradeRule {
   public static final int REQUIRED_BARS = 1;
 
   @Override
-  public String getRuleName() {
-    return RULE_NAME;
-  }
-
-  @Override
   public TradeRuleResult evaluate(TradeDecisionContext context) {
     List<DailyCandleSnapshot> candles = context.dailyCandles();
     List<Map<String, BigDecimal>> volumeSmaBars = context.dailyVolumeSmaBars();

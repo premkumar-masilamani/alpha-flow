@@ -123,14 +123,6 @@ const supportResistanceCache = new BoundedLruCache<SupportResistanceData[]>();
 const chartPatternCache = new BoundedLruCache<ChartPatternData[]>();
 const latestTradeDecisionCache = new BoundedLruCache<LatestTradeDecision | null>();
 
-export const invalidateCandleCache = (symbol: string): void => {
-    candleDataCache.deleteByPrefix(`${symbol}:`);
-};
-
-export const invalidateTradeDecisionCache = (symbol: string): void => {
-    latestTradeDecisionCache.delete(symbol);
-};
-
 export const invalidateTickerCaches = (symbol: string): void => {
     const prefix = `${symbol}:`;
     candleDataCache.deleteByPrefix(prefix);
@@ -238,22 +230,14 @@ export const getIndicatorSeries = async (
 export interface TechnicalAnalysisData {
     symbol: string;
     candle: DailyCandleData | null;
-    dailyIndicators: IndicatorSeries[];
-    weeklyIndicators: IndicatorSeries[];
 }
 
 export const getTechnicalAnalysis = async (symbol: string): Promise<TechnicalAnalysisData> => {
-    const [candles, dailyInds, weeklyInds] = await Promise.all([
-        getCandleData(symbol, 'DAILY', 0, 1),
-        getIndicatorSeries(symbol, 'DAILY', 0, 1),
-        getIndicatorSeries(symbol, 'WEEKLY', 0, 1)
-    ]);
+    const candles = await getCandleData(symbol, 'DAILY', 0, 1);
 
     return {
         symbol,
         candle: candles.length > 0 ? candles[0] : null,
-        dailyIndicators: dailyInds,
-        weeklyIndicators: weeklyInds
     };
 };
 
@@ -406,11 +390,6 @@ export interface LatestTradeDecision {
     rules: TradeRuleVerdict[];
 }
 
-export interface TradeDecisionPoint {
-    date: string;
-    decision: TradeAction;
-}
-
 export const getLatestTradeDecision = async (
     symbol: string,
     forceFresh = false
@@ -430,16 +409,4 @@ export const getLatestTradeDecision = async (
     latestTradeDecisionCache.set(symbol, data, data?.date ?? null);
 
     return data;
-};
-
-export const getTradeDecisions = async (
-    symbol: string,
-    page: number = 0,
-    size: number = CHART_WINDOW
-): Promise<TradeDecisionPoint[]> => {
-    const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
-    const response = await axios.get<TradeDecisionPoint[]>(url, {
-        params: { page, size },
-    });
-    return response.data;
 };

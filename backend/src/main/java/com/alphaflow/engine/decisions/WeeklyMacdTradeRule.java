@@ -30,11 +30,6 @@ public class WeeklyMacdTradeRule implements TradeRule {
   public static final int REQUIRED_BARS = 2;
 
   @Override
-  public String getRuleName() {
-    return RULE_NAME;
-  }
-
-  @Override
   public TradeRuleResult evaluate(TradeDecisionContext context) {
     List<Map<String, BigDecimal>> bars = context.weeklyMacdBars();
     if (bars.size() >= REQUIRED_BARS) {

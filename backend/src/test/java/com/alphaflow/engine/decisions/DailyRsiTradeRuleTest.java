@@ -25,11 +25,6 @@ class DailyRsiTradeRuleTest {
   private final DailyRsiTradeRule rule = new DailyRsiTradeRule();
 
   @Test
-  void testRuleName() {
-    assertEquals(DailyRsiTradeRule.RULE_NAME, rule.getRuleName());
-  }
-
-  @Test
   void testUptickBelowUpperBandReturnsBuy() {
     TradeRuleResult result = rule.evaluate(contextWith(bar("50"), bar("55")));
     assertTrue(result.sufficientData());

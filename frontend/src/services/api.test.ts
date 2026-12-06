@@ -11,8 +11,6 @@ import {
     getSupportResistances,
     getChartPatterns,
     getLatestTradeDecision,
-    getTradeDecisions,
-    invalidateTradeDecisionCache,
     clearApiCaches,
     indicatorKey,
     type Ticker,
@@ -118,30 +116,16 @@ describe('API Service Layer Tests', () => {
     });
 
     describe('getTechnicalAnalysis', () => {
-        it('should fetch today snapshot aggregating candles and indicators', async () => {
+        it('should fetch latest daily candle snapshot', async () => {
             const mockCandles = [{ date: '2026-06-01', open: 100, high: 110, low: 90, close: 105, vol: 5000 }];
-            const mockDaily = [{ type: 'RSI', source: 'CLOSE', params: 'period=14', label: 'RSI', points: [{ date: '2026-06-01', values: { value: 50 } }] }];
-            const mockWeekly = [{ type: 'MACD', source: 'CLOSE', params: 'fast=12', label: 'MACD', points: [{ date: '2026-05-31', values: { value: 1 } }] }];
-            
-            // Promise.all calls getCandleData, getIndicatorSeries(DAILY), getIndicatorSeries(WEEKLY).
-            // But getCandleData and getIndicatorSeries are mocked? No, we are testing the API service which CALLS axios.
-            // Let's mock the axios responses in order or by URL.
-            mockedAxios.get.mockImplementation((url, config: unknown) => {
-                const params = (config as { params?: { timeframe?: string } })?.params;
-                if (url.includes('/prices')) return Promise.resolve({ data: mockCandles });
-                if (url.includes('/indicators') && params?.timeframe === 'daily') return Promise.resolve({ data: mockDaily });
-                if (url.includes('/indicators') && params?.timeframe === 'weekly') return Promise.resolve({ data: mockWeekly });
-                return Promise.resolve({ data: [] });
-            });
+            mockedAxios.get.mockResolvedValueOnce({ data: mockCandles });
 
             const result = await getTechnicalAnalysis('AAPL');
             expect(result).toEqual({
                 symbol: 'AAPL',
                 candle: mockCandles[0],
-                dailyIndicators: mockDaily,
-                weeklyIndicators: mockWeekly,
             });
-            expect(mockedAxios.get).toHaveBeenCalledTimes(3);
+            expect(mockedAxios.get).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -279,7 +263,6 @@ describe('API Service Layer Tests', () => {
                     { ruleName: 'WEEKLY_MACD', action: 'BUY', condition: 'UPTICK' },
                 ],
             };
-            invalidateTradeDecisionCache('TD_CACHE');
             mockedAxios.get.mockResolvedValueOnce({ status: 200, data: [payload] });
 
             const first = await getLatestTradeDecision('TD_CACHE');
@@ -299,18 +282,6 @@ describe('API Service Layer Tests', () => {
             const afterReset = await getLatestTradeDecision('TD_CACHE');
             expect(afterReset).toBeNull();
             expect(mockedAxios.get).toHaveBeenCalledTimes(2);
-        });
-
-        it('should fetch paginated trade decisions history', async () => {
-            const history = [{ date: '2026-11-28', decision: 'HOLD', rules: [] }];
-            mockedAxios.get.mockResolvedValueOnce({ data: history });
-
-            const result = await getTradeDecisions('AAPL', 0, 50);
-            expect(result).toEqual(history);
-            expect(mockedAxios.get).toHaveBeenCalledWith(
-                expect.stringContaining('/tickers/AAPL/trade-decisions'),
-                { params: { page: 0, size: 50 } }
-            );
         });
 
         it('should cache candlestick patterns, support resistances, and chart patterns and keep same-day data fresh beyond 1 hour', async () => {

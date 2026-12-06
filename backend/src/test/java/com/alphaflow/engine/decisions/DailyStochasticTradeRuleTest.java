@@ -25,11 +25,6 @@ class DailyStochasticTradeRuleTest {
   private final DailyStochasticTradeRule rule = new DailyStochasticTradeRule();
 
   @Test
-  void testRuleName() {
-    assertEquals(DailyStochasticTradeRule.RULE_NAME, rule.getRuleName());
-  }
-
-  @Test
   void testPositiveCrossoverStateBelowUpperBandReturnsBuy() {
     TradeRuleResult crossing = rule.evaluate(contextWith(bar("40", "45"), bar("50", "46")));
     assertTrue(crossing.sufficientData());

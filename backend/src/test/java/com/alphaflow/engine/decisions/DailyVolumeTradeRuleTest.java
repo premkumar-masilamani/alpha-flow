@@ -25,11 +25,6 @@ class DailyVolumeTradeRuleTest {
   private final DailyVolumeTradeRule rule = new DailyVolumeTradeRule();
 
   @Test
-  void testRuleName() {
-    assertEquals(DailyVolumeTradeRule.RULE_NAME, rule.getRuleName());
-  }
-
-  @Test
   void testGreenCandleWithHeavyVolumeReturnsBuy() {
     TradeDecisionContext context =
         contextWith(List.of(candle("102", "105", "2500000")), List.of(smaBar("1600000")));

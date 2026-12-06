@@ -35,11 +35,6 @@ public class DailyEmaAlignmentTradeRule implements TradeRule {
   public static final int REQUIRED_BARS = CROSSOVER_LOOKBACK_CANDLES + 1;
 
   @Override
-  public String getRuleName() {
-    return RULE_NAME;
-  }
-
-  @Override
   public TradeRuleResult evaluate(TradeDecisionContext context) {
     EmaSeriesWindow window = context.dailyEmaWindow();
     List<BigDecimal> fastValues = extractTailValues(window.fastBars());

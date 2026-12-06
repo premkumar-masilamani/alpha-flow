@@ -24,11 +24,6 @@ class WeeklyMacdTradeRuleTest {
   private final WeeklyMacdTradeRule rule = new WeeklyMacdTradeRule();
 
   @Test
-  void testRuleName() {
-    assertEquals(WeeklyMacdTradeRule.RULE_NAME, rule.getRuleName());
-  }
-
-  @Test
   void testPositiveCrossoverReturnsBuy() {
     TradeRuleResult result = rule.evaluate(contextWith(bar("1.2", "1.2"), bar("1.5", "1.3")));
     assertTrue(result.sufficientData());

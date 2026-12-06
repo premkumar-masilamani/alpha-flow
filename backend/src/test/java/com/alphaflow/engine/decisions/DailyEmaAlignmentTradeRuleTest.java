@@ -25,11 +25,6 @@ class DailyEmaAlignmentTradeRuleTest {
   private final DailyEmaAlignmentTradeRule rule = new DailyEmaAlignmentTradeRule();
 
   @Test
-  void testRuleName() {
-    assertEquals(DailyEmaAlignmentTradeRule.RULE_NAME, rule.getRuleName());
-  }
-
-  @Test
   void testPositiveCrossoverStateReturnsBuy() {
     // 5 > 13 AND 5 > 26 (even when 13 < 26, no fresh crossover needed)
     TradeDecisionContext context =
