@@ -14,6 +14,7 @@ export interface Ticker {
     type?: TickerType;
     country?: Country;
     isStale?: boolean;
+    tradeDecision?: TradeAction | null;
 }
 
 export interface DailyCandleData {

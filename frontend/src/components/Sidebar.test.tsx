@@ -136,4 +136,36 @@ describe('Sidebar Component', () => {
         fireEvent.click(nvdaButton!);
         expect(handleSelectTicker).toHaveBeenCalledWith('NVDA');
     });
+
+    it('color-codes tickers and renders glowing dots matching BUY, SELL, and HOLD trade decisions', () => {
+        const tickersWithDecisions: Ticker[] = [
+            { id: 1, symbol: 'NVDA', name: 'NVIDIA Corp', type: 'STOCK', country: 'US', tradeDecision: 'BUY' },
+            { id: 2, symbol: 'AAPL', name: 'Apple Inc.', type: 'STOCK', country: 'US', tradeDecision: 'SELL' },
+            { id: 3, symbol: 'MSFT', name: 'Microsoft Corp', type: 'STOCK', country: 'US', tradeDecision: 'HOLD' },
+            { id: 4, symbol: 'TSLA', name: 'Tesla Inc.', type: 'STOCK', country: 'US', tradeDecision: null },
+        ];
+
+        render(
+            <Sidebar
+                tickers={tickersWithDecisions}
+                selectedTicker="NVDA"
+                onSelectTicker={vi.fn()}
+            />
+        );
+
+        const nvdaButton = screen.getByText('NVDA').closest('button');
+        const aaplButton = screen.getByText('AAPL').closest('button');
+        const msftButton = screen.getByText('MSFT').closest('button');
+        const tslaButton = screen.getByText('TSLA').closest('button');
+
+        expect(nvdaButton).toHaveClass('border-emerald-400', 'bg-emerald-500/25', 'text-emerald-200');
+        expect(aaplButton).toHaveClass('border-rose-400/60', 'bg-rose-500/10', 'text-rose-300');
+        expect(msftButton).toHaveClass('border-amber-400/60', 'bg-amber-500/10', 'text-amber-300');
+        expect(tslaButton).toHaveClass('pl-5');
+
+        expect(screen.getByTestId('sidebar-decision-dot-NVDA')).toHaveClass('bg-emerald-400');
+        expect(screen.getByTestId('sidebar-decision-dot-AAPL')).toHaveClass('bg-rose-400');
+        expect(screen.getByTestId('sidebar-decision-dot-MSFT')).toHaveClass('bg-amber-400');
+        expect(screen.queryByTestId('sidebar-decision-dot-TSLA')).not.toBeInTheDocument();
+    });
 });

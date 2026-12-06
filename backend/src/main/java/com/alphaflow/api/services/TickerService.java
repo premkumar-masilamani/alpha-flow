@@ -2,10 +2,14 @@ package com.alphaflow.api.services;
 
 import com.alphaflow.api.dtos.TickerDto;
 import com.alphaflow.api.mappers.TickerMapper;
+import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
+import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,9 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class TickerService {
 
   private final TickerRepository tickerRepository;
+  private final DailyTradeDecisionRepository dailyTradeDecisionRepository;
 
-  public TickerService(TickerRepository tickerRepository) {
+  public TickerService(
+      TickerRepository tickerRepository,
+      DailyTradeDecisionRepository dailyTradeDecisionRepository) {
     this.tickerRepository = tickerRepository;
+    this.dailyTradeDecisionRepository = dailyTradeDecisionRepository;
   }
 
   public Ticker getTicker(String symbol) {
@@ -36,10 +44,20 @@ public class TickerService {
   public TickerDto getTickerBySymbol(String symbol) {
     log.debug("Fetching ticker for symbol: {}", symbol);
 
-    return TickerMapper.toDto(getTicker(symbol));
+    Ticker ticker = getTicker(symbol);
+    TradeAction latestDecision =
+        dailyTradeDecisionRepository
+            .findTopByTickerOrderByPriceDateDesc(ticker)
+            .map(DailyTradeDecision::getDecision)
+            .orElse(null);
+    return TickerMapper.toDto(ticker, latestDecision);
   }
 
   public List<TickerDto> getAllTickers() {
-    return tickerRepository.findByIsActiveTrue().stream().map(TickerMapper::toDto).toList();
+    Map<Long, TradeAction> latestDecisions =
+        dailyTradeDecisionRepository.findLatestDecisionPerActiveTicker();
+    return tickerRepository.findByIsActiveTrue().stream()
+        .map(ticker -> TickerMapper.toDto(ticker, latestDecisions.get(ticker.getTickerId())))
+        .toList();
   }
 }

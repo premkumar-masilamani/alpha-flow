@@ -1,5 +1,6 @@
 package com.alphaflow.persistence.repositories;
 
+import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
 import java.time.DayOfWeek;
@@ -7,7 +8,9 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -76,6 +79,28 @@ public interface DailyTradeDecisionRepository extends JpaRepository<DailyTradeDe
   Optional<DailyTradeDecision> findTopByTickerOrderByPriceDateDesc(Ticker ticker);
 
   Page<DailyTradeDecision> findByTickerOrderByPriceDateDesc(Ticker ticker, Pageable pageable);
+
+  @Query(
+      """
+      SELECT dtd.ticker.tickerId, dtd.decision
+      FROM DailyTradeDecision dtd
+      WHERE dtd.ticker.isActive = true
+        AND dtd.priceDate = (
+          SELECT MAX(sub.priceDate)
+          FROM DailyTradeDecision sub
+          WHERE sub.ticker = dtd.ticker
+        )
+      """)
+  List<Object[]> findLatestDecisionPerActiveTickerQuery();
+
+  default Map<Long, TradeAction> findLatestDecisionPerActiveTicker() {
+    return findLatestDecisionPerActiveTickerQuery().stream()
+        .collect(
+            Collectors.toMap(
+                row -> (Long) row[0],
+                row -> (TradeAction) row[1],
+                (left, right) -> left));
+  }
 
   @Modifying
   @Query("DELETE FROM DailyTradeDecision dtd WHERE dtd.ticker = :ticker")

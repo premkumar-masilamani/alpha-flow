@@ -177,7 +177,7 @@ function App() {
     await deleteTickerData(symbol);
     setTickers((prev) =>
       prev.map((ticker) =>
-        ticker.symbol === symbol ? { ...ticker, isStale: false } : ticker,
+        ticker.symbol === symbol ? { ...ticker, isStale: false, tradeDecision: null } : ticker,
       ),
     );
     if (selectedTickerRef.current === symbol) {
