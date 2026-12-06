@@ -23,6 +23,16 @@ const DECISION_DOT_STYLES: Record<TradeAction, string> = {
     HOLD: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]',
 };
 
+const DECISION_SORT_ORDER: Record<TradeAction, number> = {
+    BUY: 0,
+    SELL: 1,
+    HOLD: 2,
+};
+
+const getDecisionRank = (decision?: TradeAction | null): number => {
+    return decision ? DECISION_SORT_ORDER[decision] : 3;
+};
+
 interface SidebarProps {
     tickers: Ticker[];
     selectedTicker: string | null;
@@ -67,14 +77,21 @@ const Sidebar: React.FC<SidebarProps> = ({ tickers, selectedTicker, onSelectTick
             groups.get(key)!.items.push(ticker);
         });
 
-        return Array.from(groups.values()).sort((a, b) => {
-            // Show indices first, followed by stocks
-            if (a.type !== b.type) {
-                return a.type === 'INDEX' ? -1 : 1;
-            }
-            // For same type, sort by country/key
-            return a.key.localeCompare(b.key);
-        });
+        return Array.from(groups.values())
+            .map((group) => ({
+                ...group,
+                items: [...group.items].sort(
+                    (a, b) => getDecisionRank(a.tradeDecision) - getDecisionRank(b.tradeDecision)
+                ),
+            }))
+            .sort((a, b) => {
+                // Show indices first, followed by stocks
+                if (a.type !== b.type) {
+                    return a.type === 'INDEX' ? -1 : 1;
+                }
+                // For same type, sort by country/key
+                return a.key.localeCompare(b.key);
+            });
     }, [tickers]);
 
     const getTickerRowClasses = (ticker: Ticker, isSelected: boolean): string => {
