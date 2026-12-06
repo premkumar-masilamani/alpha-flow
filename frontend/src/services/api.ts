@@ -4,6 +4,91 @@ const API_BASE_URL = `${import.meta.env.NEXT_PUBLIC_API_URL || ''}/api`;
 
 export const CHART_WINDOW = 250;
 
+// The backend re-syncs prices hourly; also treat data whose latest date matches today as fresh
+// for the rest of the calendar day while strictly capping cache size for 500+ tickers.
+const CACHE_DURATION = 60 * 60 * 1000; // 1 hour
+const MAX_CACHE_ENTRIES = 50;
+
+const getTodayIsoDate = (): string => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+const normalizeIsoDate = (date?: string | null): string | null => {
+    if (!date) return null;
+    return date.length >= 10 ? date.substring(0, 10) : date;
+};
+
+interface CacheEntry<T> {
+    data: T;
+    timestamp: number;
+    dataDate: string | null;
+}
+
+class BoundedLruCache<T> {
+    private readonly store = new Map<string, CacheEntry<T>>();
+    private readonly maxEntries: number;
+    private readonly ttlMs: number;
+
+    constructor(maxEntries = MAX_CACHE_ENTRIES, ttlMs = CACHE_DURATION) {
+        this.maxEntries = maxEntries;
+        this.ttlMs = ttlMs;
+    }
+
+    get(key: string): T | undefined {
+        const entry = this.store.get(key);
+        if (!entry) return undefined;
+
+        const now = Date.now();
+        const withinTtl = now - entry.timestamp < this.ttlMs;
+        const isTodayData = entry.dataDate !== null && entry.dataDate === getTodayIsoDate();
+
+        if (!withinTtl && !isTodayData) {
+            this.store.delete(key);
+            return undefined;
+        }
+
+        // Refresh LRU recency
+        this.store.delete(key);
+        this.store.set(key, entry);
+        return entry.data;
+    }
+
+    set(key: string, data: T, dataDate?: string | null): void {
+        this.store.delete(key);
+        this.store.set(key, {
+            data,
+            timestamp: Date.now(),
+            dataDate: normalizeIsoDate(dataDate),
+        });
+
+        while (this.store.size > this.maxEntries) {
+            const oldestKey = this.store.keys().next().value;
+            if (oldestKey === undefined) break;
+            this.store.delete(oldestKey);
+        }
+    }
+
+    delete(key: string): void {
+        this.store.delete(key);
+    }
+
+    deleteByPrefix(prefix: string): void {
+        for (const key of Array.from(this.store.keys())) {
+            if (key.startsWith(prefix)) {
+                this.store.delete(key);
+            }
+        }
+    }
+
+    clear(): void {
+        this.store.clear();
+    }
+}
+
 export type TickerType = 'STOCK' | 'INDEX';
 export type Country = 'US' | 'IN';
 
@@ -31,26 +116,44 @@ export const getTickers = async (): Promise<Ticker[]> => {
     return response.data;
 };
 
+const candleDataCache = new BoundedLruCache<DailyCandleData[]>();
+const indicatorCache = new BoundedLruCache<IndicatorSeries[]>();
+const candlestickPatternCache = new BoundedLruCache<CandlestickPatternData[]>();
+const supportResistanceCache = new BoundedLruCache<SupportResistanceData[]>();
+const chartPatternCache = new BoundedLruCache<ChartPatternData[]>();
+const latestTradeDecisionCache = new BoundedLruCache<LatestTradeDecision | null>();
+
 export const invalidateCandleCache = (symbol: string): void => {
+    candleDataCache.deleteByPrefix(`${symbol}:`);
+};
+
+export const invalidateTradeDecisionCache = (symbol: string): void => {
+    latestTradeDecisionCache.delete(symbol);
+};
+
+export const invalidateTickerCaches = (symbol: string): void => {
     const prefix = `${symbol}:`;
-    for (const key of Array.from(candleDataCache.keys())) {
-        if (key.startsWith(prefix)) {
-            candleDataCache.delete(key);
-        }
-    }
+    candleDataCache.deleteByPrefix(prefix);
+    indicatorCache.deleteByPrefix(prefix);
+    candlestickPatternCache.deleteByPrefix(prefix);
+    supportResistanceCache.deleteByPrefix(prefix);
+    chartPatternCache.deleteByPrefix(prefix);
+    latestTradeDecisionCache.delete(symbol);
+};
+
+export const clearApiCaches = (): void => {
+    candleDataCache.clear();
+    indicatorCache.clear();
+    candlestickPatternCache.clear();
+    supportResistanceCache.clear();
+    chartPatternCache.clear();
+    latestTradeDecisionCache.clear();
 };
 
 export const deleteTickerData = async (symbol: string): Promise<void> => {
     await axios.delete(`${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/data`);
-    invalidateCandleCache(symbol);
-    invalidateTradeDecisionCache(symbol);
+    invalidateTickerCaches(symbol);
 };
-
-// The backend re-syncs prices hourly, so cache for at most an hour to avoid serving stale data.
-const CACHE_DURATION = 60 * 60 * 1000; // 1 hour
-const MAX_CACHE_ENTRIES = 50;
-// Map preserves insertion order, which we use as a simple LRU to bound memory growth.
-const candleDataCache = new Map<string, { data: DailyCandleData[]; timestamp: number }>();
 
 export type Timeframe = 'DAILY' | 'WEEKLY';
 
@@ -61,27 +164,17 @@ export const getCandleData = async (
     size: number = CHART_WINDOW,
     forceFresh = false
 ): Promise<DailyCandleData[]> => {
-    const now = Date.now();
     const cacheKey = `${symbol}:${timeframe}:${page}:${size ?? 'default'}`;
-    const cached = candleDataCache.get(cacheKey);
-    if (!forceFresh && cached && (now - cached.timestamp < CACHE_DURATION)) {
-        // Mark as most-recently-used.
-        candleDataCache.delete(cacheKey);
-        candleDataCache.set(cacheKey, cached);
-        return cached.data;
+    if (!forceFresh) {
+        const cached = candleDataCache.get(cacheKey);
+        if (cached !== undefined) return cached;
     }
 
     const url = `${API_BASE_URL}/tickers/${symbol}/prices`;
     const params: Record<string, string | number> = { timeframe: timeframe.toLowerCase(), page, size };
-    const response = await axios.get(url, { params });
-    candleDataCache.set(cacheKey, {data: response.data, timestamp: now});
-
-    // Evict the least-recently-used entries if we exceed the cap.
-    while (candleDataCache.size > MAX_CACHE_ENTRIES) {
-        const oldestKey = candleDataCache.keys().next().value;
-        if (oldestKey === undefined) break;
-        candleDataCache.delete(oldestKey);
-    }
+    const response = await axios.get<DailyCandleData[]>(url, { params });
+    const latestDate = response.data.length > 0 ? response.data[response.data.length - 1].date : null;
+    candleDataCache.set(cacheKey, response.data, latestDate);
 
     return response.data;
 };
@@ -118,34 +211,26 @@ export const getIndicatorConfigs = async (): Promise<IndicatorConfig[]> => {
     return response.data;
 };
 
-// Cache indicator series per symbol+timeframe, mirroring the candle cache (backend re-syncs hourly).
-const indicatorCache = new Map<string, {data: IndicatorSeries[]; timestamp: number}>();
-
 export const getIndicatorSeries = async (
     symbol: string,
     timeframe: Timeframe,
     page: number = 0,
     size: number = CHART_WINDOW
 ): Promise<IndicatorSeries[]> => {
-    const now = Date.now();
     const cacheKey = `${symbol}:${timeframe}:${page}:${size ?? 'default'}`;
     const cached = indicatorCache.get(cacheKey);
-    if (cached && (now - cached.timestamp < CACHE_DURATION)) {
-        indicatorCache.delete(cacheKey);
-        indicatorCache.set(cacheKey, cached);
-        return cached.data;
-    }
+    if (cached !== undefined) return cached;
 
-    const response = await axios.get(`${API_BASE_URL}/tickers/${symbol}/indicators`, {
+    const response = await axios.get<IndicatorSeries[]>(`${API_BASE_URL}/tickers/${symbol}/indicators`, {
         params: { timeframe: timeframe.toLowerCase(), page, size }
     });
-    indicatorCache.set(cacheKey, {data: response.data, timestamp: now});
-
-    while (indicatorCache.size > MAX_CACHE_ENTRIES) {
-        const oldestKey = indicatorCache.keys().next().value;
-        if (oldestKey === undefined) break;
-        indicatorCache.delete(oldestKey);
-    }
+    const latestPointDate = response.data.reduce<string | null>((latest, series) => {
+        if (series.points.length === 0) return latest;
+        const pointDate = normalizeIsoDate(series.points[series.points.length - 1].date);
+        if (!pointDate) return latest;
+        return !latest || pointDate > latest ? pointDate : latest;
+    }, null);
+    indicatorCache.set(cacheKey, response.data, latestPointDate);
 
     return response.data;
 };
@@ -193,8 +278,16 @@ export const getCandlestickPatterns = async (
     timeframe: Timeframe = 'DAILY',
     page: number = 0
 ): Promise<CandlestickPatternData[]> => {
+    const cacheKey = `${symbol}:${timeframe}:${page}`;
+    const cached = candlestickPatternCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+
     const url = `${API_BASE_URL}/tickers/${symbol}/candlestick-patterns`;
-    const response = await axios.get(url, { params: { timeframe: timeframe.toLowerCase(), page } });
+    const response = await axios.get<CandlestickPatternData[]>(url, {
+        params: { timeframe: timeframe.toLowerCase(), page }
+    });
+    const latestDate = response.data.length > 0 ? response.data[0].date : null;
+    candlestickPatternCache.set(cacheKey, response.data, latestDate);
     return response.data;
 };
 
@@ -222,8 +315,15 @@ export const getSupportResistances = async (
     date: string
 ): Promise<SupportResistanceData[]> => {
     const normalizedDate = date.length >= 10 ? date.substring(0, 10) : date;
+    const cacheKey = `${symbol}:${timeframe}:${normalizedDate}`;
+    const cached = supportResistanceCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+
     const url = `${API_BASE_URL}/tickers/${symbol}/support-resistances`;
-    const response = await axios.get(url, { params: { timeframe: timeframe.toLowerCase(), date: normalizedDate } });
+    const response = await axios.get<SupportResistanceData[]>(url, {
+        params: { timeframe: timeframe.toLowerCase(), date: normalizedDate }
+    });
+    supportResistanceCache.set(cacheKey, response.data, normalizedDate);
     return response.data;
 };
 
@@ -270,6 +370,13 @@ export const getChartPatterns = async (
     page: number = 0
 ): Promise<ChartPatternData[]> => {
     const normalizedDate = date.length >= 10 ? date.substring(0, 10) : date;
+    const statusesKey = statuses
+        ? (Array.isArray(statuses) ? statuses.join(',') : statuses)
+        : '';
+    const cacheKey = `${symbol}:${timeframe}:${normalizedDate}:${statusesKey}:${page}`;
+    const cached = chartPatternCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+
     const url = `${API_BASE_URL}/tickers/${symbol}/chart-patterns`;
     const params: Record<string, string | number> = {
         timeframe: timeframe.toLowerCase(),
@@ -277,9 +384,10 @@ export const getChartPatterns = async (
         page,
     };
     if (statuses) {
-        params.statuses = Array.isArray(statuses) ? statuses.join(',') : statuses;
+        params.statuses = statusesKey;
     }
-    const response = await axios.get(url, { params });
+    const response = await axios.get<ChartPatternData[]>(url, { params });
+    chartPatternCache.set(cacheKey, response.data, normalizedDate);
     return response.data;
 };
 
@@ -303,22 +411,13 @@ export interface TradeDecisionPoint {
     decision: TradeAction;
 }
 
-const latestTradeDecisionCache = new Map<string, { data: LatestTradeDecision | null; timestamp: number }>();
-
-export const invalidateTradeDecisionCache = (symbol: string): void => {
-    latestTradeDecisionCache.delete(symbol);
-};
-
 export const getLatestTradeDecision = async (
     symbol: string,
     forceFresh = false
 ): Promise<LatestTradeDecision | null> => {
-    const now = Date.now();
-    const cached = latestTradeDecisionCache.get(symbol);
-    if (!forceFresh && cached && (now - cached.timestamp < CACHE_DURATION)) {
-        latestTradeDecisionCache.delete(symbol);
-        latestTradeDecisionCache.set(symbol, cached);
-        return cached.data;
+    if (!forceFresh) {
+        const cached = latestTradeDecisionCache.get(symbol);
+        if (cached !== undefined) return cached;
     }
 
     const url = `${API_BASE_URL}/tickers/${encodeURIComponent(symbol)}/trade-decisions`;
@@ -328,13 +427,7 @@ export const getLatestTradeDecision = async (
     const data = Array.isArray(response.data) && response.data.length > 0
         ? response.data[0]
         : null;
-    latestTradeDecisionCache.set(symbol, { data, timestamp: now });
-
-    while (latestTradeDecisionCache.size > MAX_CACHE_ENTRIES) {
-        const oldestKey = latestTradeDecisionCache.keys().next().value;
-        if (oldestKey === undefined) break;
-        latestTradeDecisionCache.delete(oldestKey);
-    }
+    latestTradeDecisionCache.set(symbol, data, data?.date ?? null);
 
     return data;
 };
@@ -350,7 +443,3 @@ export const getTradeDecisions = async (
     });
     return response.data;
 };
-
-
-
-

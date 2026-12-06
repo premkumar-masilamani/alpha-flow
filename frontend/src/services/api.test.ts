@@ -7,11 +7,13 @@ import {
     getIndicatorConfigs,
     getIndicatorSeries,
     getTechnicalAnalysis,
+    getCandlestickPatterns,
     getSupportResistances,
     getChartPatterns,
     getLatestTradeDecision,
     getTradeDecisions,
     invalidateTradeDecisionCache,
+    clearApiCaches,
     indicatorKey,
     type Ticker,
     type DailyCandleData,
@@ -27,6 +29,7 @@ const mockedAxios = vi.mocked(axios, true);
 describe('API Service Layer Tests', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        clearApiCaches();
     });
 
     describe('getTickers', () => {
@@ -308,6 +311,35 @@ describe('API Service Layer Tests', () => {
                 expect.stringContaining('/tickers/AAPL/trade-decisions'),
                 { params: { page: 0, size: 50 } }
             );
+        });
+
+        it('should cache candlestick patterns, support resistances, and chart patterns and keep same-day data fresh beyond 1 hour', async () => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-12-06T10:00:00Z'));
+
+            mockedAxios.get.mockResolvedValueOnce({ data: [{ date: '2026-12-06', shortName: 'H', longName: 'Hammer', sentiment: 'BULLISH_REVERSAL' }] });
+            mockedAxios.get.mockResolvedValueOnce({ data: [] });
+            mockedAxios.get.mockResolvedValueOnce({ data: [] });
+
+            await getCandlestickPatterns('META', 'DAILY', 0);
+            await getSupportResistances('META', 'DAILY', '2026-12-06');
+            await getChartPatterns('META', 'DAILY', '2026-12-06');
+            expect(mockedAxios.get).toHaveBeenCalledTimes(3);
+
+            // Advance 3 hours on the same calendar day — same-day data stays fresh without re-fetching
+            vi.advanceTimersByTime(3 * 60 * 60 * 1000);
+            await getCandlestickPatterns('META', 'DAILY', 0);
+            await getSupportResistances('META', 'DAILY', '2026-12-06');
+            await getChartPatterns('META', 'DAILY', '2026-12-06');
+            expect(mockedAxios.get).toHaveBeenCalledTimes(3);
+
+            // Advance to next calendar day — cache expires and re-fetches
+            vi.setSystemTime(new Date('2026-12-07T10:00:00Z'));
+            mockedAxios.get.mockResolvedValueOnce({ data: [] });
+            await getSupportResistances('META', 'DAILY', '2026-12-06');
+            expect(mockedAxios.get).toHaveBeenCalledTimes(4);
+
+            vi.useRealTimers();
         });
     });
 });

@@ -352,11 +352,7 @@ function App() {
     const fetchData = async () => {
       if (selectedTicker) {
         setLoading(true);
-        setAnalysisData(null);
         setAnalysisError(null);
-        setOverviewPatterns([]);
-        setOverviewChartPatterns([]);
-        setRecentDailyCandles([]);
 
         try {
           const [analysis, patterns, candles] = await Promise.all([
@@ -415,7 +411,6 @@ function App() {
         setTradeDecisionLoading(false);
         return;
       }
-      setTradeDecisionLoading(true);
       setTradeDecisionError(null);
       try {
         const decision = await getLatestTradeDecision(selectedTicker);
@@ -451,10 +446,6 @@ function App() {
         return;
       }
       setLoading(true);
-      setChartCandleData([]);
-      setChartIndicators([]);
-      setSupportResistances([]);
-      setLoadedSymbol(null);
       setPage(0);
       setHasMore(true);
       setLoadingOlder(false);
@@ -491,6 +482,8 @@ function App() {
         if (active) {
           setChartCandleData([]);
           setChartIndicators([]);
+          setSupportResistances([]);
+          setLoadedSymbol(null);
         }
       } finally {
         if (active) {
