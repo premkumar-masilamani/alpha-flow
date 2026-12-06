@@ -130,7 +130,7 @@ function App() {
   const [selectedTicker, setSelectedTicker] = useState<string | null>(getInitialTicker);
   const [showCandlestickPatterns, setShowCandlestickPatterns] = useState(false);
   const [candlestickPatterns, setCandlestickPatterns] = useState<CandlestickPatternData[]>([]);
-  const [showSupportResistance, setShowSupportResistance] = useState(false);
+  const [showSupportResistance, setShowSupportResistance] = useState(true);
   const [supportResistances, setSupportResistances] = useState<SupportResistanceData[]>([]);
   const [showChartPatterns, setShowChartPatterns] = useState(false);
   const [chartPatterns, setChartPatterns] = useState<ChartPatternData[]>([]);
@@ -325,8 +325,8 @@ function App() {
         setEnabledIndicators(new Set());
       }
     } else {
-      const dailyEmaConfigs = indicatorConfigs.filter(
-        (c) => c.timeframe === "DAILY" && c.type === "EMA",
+      const dailyBbConfig = indicatorConfigs.find(
+        (c) => c.timeframe === "DAILY" && c.type === "BB",
       );
       const dailyVolSmaConfig = indicatorConfigs.find(
         (c) =>
@@ -335,7 +335,10 @@ function App() {
           c.source === "VOLUME" &&
           c.params === "period=20",
       );
-      const defaultEnabled = dailyEmaConfigs.map(indicatorKey);
+      const defaultEnabled: string[] = [];
+      if (dailyBbConfig) {
+        defaultEnabled.push(indicatorKey(dailyBbConfig));
+      }
       if (dailyVolSmaConfig) {
         defaultEnabled.push(indicatorKey(dailyVolSmaConfig));
       }
