@@ -13,6 +13,7 @@ import com.alphaflow.engine.calculators.CandlestickPatternCalculator;
 import com.alphaflow.engine.calculators.ChartPatternCalculator;
 import com.alphaflow.engine.calculators.IndicatorCalculator;
 import com.alphaflow.engine.calculators.SupportResistanceCalculator;
+import com.alphaflow.engine.calculators.TradeDecisionCalculator;
 import com.alphaflow.engine.calculators.WeeklyPriceCalculator;
 import com.alphaflow.engine.downloaders.YahooFinanceDownloader;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ class PipelineConfigTest {
   private CandlestickPatternCalculator candlestickPatternCalculator;
   private IndicatorCalculator indicatorCalculator;
   private ChartPatternCalculator chartPatternCalculator;
+  private TradeDecisionCalculator tradeDecisionCalculator;
   private PipelineConfig pipelineConfig;
   private JobRepository jobRepository;
   private TaskExecutorJobLauncher jobLauncher;
@@ -54,6 +56,7 @@ class PipelineConfigTest {
     candlestickPatternCalculator = mock(CandlestickPatternCalculator.class);
     indicatorCalculator = mock(IndicatorCalculator.class);
     chartPatternCalculator = mock(ChartPatternCalculator.class);
+    tradeDecisionCalculator = mock(TradeDecisionCalculator.class);
 
     pipelineConfig =
         new PipelineConfig(
@@ -62,7 +65,8 @@ class PipelineConfigTest {
             supportResistanceCalculator,
             candlestickPatternCalculator,
             indicatorCalculator,
-            chartPatternCalculator);
+            chartPatternCalculator,
+            tradeDecisionCalculator);
 
     jobRepository = new ResourcelessJobRepository();
     jobLauncher = new TaskExecutorJobLauncher();
@@ -78,6 +82,7 @@ class PipelineConfigTest {
     assertNotNull(pipelineConfig.getCandlestickPatternCalculator());
     assertNotNull(pipelineConfig.getIndicatorCalculator());
     assertNotNull(pipelineConfig.getChartPatternCalculator());
+    assertNotNull(pipelineConfig.getTradeDecisionCalculator());
     assertNotNull(pipelineConfig.getTransactionManager());
 
     Step step1 = pipelineConfig.downloadDailyPriceStep(jobRepository);
@@ -109,6 +114,9 @@ class PipelineConfigTest {
 
     Step step10 = pipelineConfig.calculateWeeklyChartPatternStep(jobRepository);
     assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_CHART_PATTERN, step10.getName());
+
+    Step step11 = pipelineConfig.calculateTradeDecisionStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_TRADE_DECISION, step11.getName());
   }
 
   @Test
@@ -123,6 +131,7 @@ class PipelineConfigTest {
     when(candlestickPatternCalculator.shouldRun(Timeframe.WEEKLY)).thenReturn(true);
     when(indicatorCalculator.shouldRun(Timeframe.WEEKLY)).thenReturn(true);
     when(chartPatternCalculator.shouldRun(Timeframe.WEEKLY)).thenReturn(true);
+    when(tradeDecisionCalculator.shouldRun(null)).thenReturn(true);
 
     Step step1 = pipelineConfig.downloadDailyPriceStep(jobRepository);
     Step step2 = pipelineConfig.calculateDailySupportResistanceStep(jobRepository);
@@ -134,10 +143,22 @@ class PipelineConfigTest {
     Step step8 = pipelineConfig.calculateWeeklyCandlestickPatternStep(jobRepository);
     Step step9 = pipelineConfig.calculateWeeklyIndicatorStep(jobRepository);
     Step step10 = pipelineConfig.calculateWeeklyChartPatternStep(jobRepository);
+    Step step11 = pipelineConfig.calculateTradeDecisionStep(jobRepository);
 
     Job dailyJob =
         pipelineConfig.dailyPipelineJob(
-            jobRepository, step1, step2, step3, step4, step5, step6, step7, step8, step9, step10);
+            jobRepository,
+            step1,
+            step2,
+            step3,
+            step4,
+            step5,
+            step6,
+            step7,
+            step8,
+            step9,
+            step10,
+            step11);
 
     JobParameters params =
         new JobParametersBuilder().addLong("runTimestamp", 1000L).toJobParameters();
@@ -146,7 +167,7 @@ class PipelineConfigTest {
 
     assertEquals(BatchStatus.COMPLETED, execution.getStatus());
     assertEquals(PipelineConfig.DAILY_PIPELINE_JOB, execution.getJobInstance().getJobName());
-    assertEquals(10, execution.getStepExecutions().size());
+    assertEquals(11, execution.getStepExecutions().size());
 
     InOrder inOrder =
         inOrder(
@@ -155,7 +176,8 @@ class PipelineConfigTest {
             candlestickPatternCalculator,
             indicatorCalculator,
             chartPatternCalculator,
-            weeklyPriceCalculator);
+            weeklyPriceCalculator,
+            tradeDecisionCalculator);
     inOrder.verify(yahooFinanceDownloader).execute(null);
     inOrder.verify(supportResistanceCalculator).execute(Timeframe.DAILY);
     inOrder.verify(candlestickPatternCalculator).execute(Timeframe.DAILY);
@@ -166,6 +188,7 @@ class PipelineConfigTest {
     inOrder.verify(candlestickPatternCalculator).execute(Timeframe.WEEKLY);
     inOrder.verify(indicatorCalculator).execute(Timeframe.WEEKLY);
     inOrder.verify(chartPatternCalculator).execute(Timeframe.WEEKLY);
+    inOrder.verify(tradeDecisionCalculator).execute(null);
   }
 
   @Test

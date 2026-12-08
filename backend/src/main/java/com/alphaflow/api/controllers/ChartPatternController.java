@@ -1,5 +1,6 @@
 package com.alphaflow.api.controllers;
 
+import com.alphaflow.api.controllers.generic.PaginationConstants;
 import com.alphaflow.api.dtos.ChartPatternDto;
 import com.alphaflow.api.services.ChartPatternService;
 import com.alphaflow.api.services.TickerService;
@@ -21,8 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 public class ChartPatternController {
 
-  private static final int MAX_PAGE_SIZE = 250;
-
   private final ChartPatternService chartPatternService;
   private final TickerService tickerService;
 
@@ -38,10 +37,11 @@ public class ChartPatternController {
       @RequestParam Timeframe timeframe,
       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
       @RequestParam(required = false) List<ChartPatternStatus> statuses,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "20") int size) {
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_PARAM) int page,
+      @RequestParam(defaultValue = PaginationConstants.DEFAULT_PAGE_SIZE_PARAM) int size) {
 
-    int finalSize = Math.min(size, MAX_PAGE_SIZE);
+    int finalSize =
+        Math.clamp(size, PaginationConstants.MIN_PAGE_SIZE, PaginationConstants.MAX_PAGE_SIZE);
     log.info(
         "Request to get chart patterns for ticker: {}, timeframe: {}, date: {}, statuses: {}, page: {}, size: {}",
         symbol,

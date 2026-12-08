@@ -5,6 +5,7 @@ import com.alphaflow.engine.calculators.CandlestickPatternCalculator;
 import com.alphaflow.engine.calculators.ChartPatternCalculator;
 import com.alphaflow.engine.calculators.IndicatorCalculator;
 import com.alphaflow.engine.calculators.SupportResistanceCalculator;
+import com.alphaflow.engine.calculators.TradeDecisionCalculator;
 import com.alphaflow.engine.calculators.WeeklyPriceCalculator;
 import com.alphaflow.engine.downloaders.YahooFinanceDownloader;
 import com.alphaflow.engine.pipeline.PipelineJob;
@@ -49,6 +50,7 @@ public class PipelineConfig {
       "CALCULATE_WEEKLY_CANDLESTICK_PATTERN";
   public static final String STEP_CALCULATE_WEEKLY_INDICATOR = "CALCULATE_WEEKLY_INDICATOR";
   public static final String STEP_CALCULATE_WEEKLY_CHART_PATTERN = "CALCULATE_WEEKLY_CHART_PATTERN";
+  public static final String STEP_CALCULATE_TRADE_DECISION = "CALCULATE_TRADE_DECISION";
 
   private final YahooFinanceDownloader yahooFinanceDownloader;
   private final WeeklyPriceCalculator weeklyPriceCalculator;
@@ -56,6 +58,7 @@ public class PipelineConfig {
   private final CandlestickPatternCalculator candlestickPatternCalculator;
   private final IndicatorCalculator indicatorCalculator;
   private final ChartPatternCalculator chartPatternCalculator;
+  private final TradeDecisionCalculator tradeDecisionCalculator;
   private final ResourcelessTransactionManager transactionManager =
       new ResourcelessTransactionManager();
 
@@ -65,13 +68,15 @@ public class PipelineConfig {
       SupportResistanceCalculator supportResistanceCalculator,
       CandlestickPatternCalculator candlestickPatternCalculator,
       IndicatorCalculator indicatorCalculator,
-      ChartPatternCalculator chartPatternCalculator) {
+      ChartPatternCalculator chartPatternCalculator,
+      TradeDecisionCalculator tradeDecisionCalculator) {
     this.yahooFinanceDownloader = yahooFinanceDownloader;
     this.weeklyPriceCalculator = weeklyPriceCalculator;
     this.supportResistanceCalculator = supportResistanceCalculator;
     this.candlestickPatternCalculator = candlestickPatternCalculator;
     this.indicatorCalculator = indicatorCalculator;
     this.chartPatternCalculator = chartPatternCalculator;
+    this.tradeDecisionCalculator = tradeDecisionCalculator;
   }
 
   @Bean
@@ -147,6 +152,11 @@ public class PipelineConfig {
         jobRepository);
   }
 
+  @Bean
+  public Step calculateTradeDecisionStep(JobRepository jobRepository) {
+    return buildStep(STEP_CALCULATE_TRADE_DECISION, tradeDecisionCalculator, null, jobRepository);
+  }
+
   @Bean(name = DAILY_PIPELINE_JOB)
   public Job dailyPipelineJob(
       JobRepository jobRepository,
@@ -159,7 +169,8 @@ public class PipelineConfig {
       Step calculateWeeklySupportResistanceStep,
       Step calculateWeeklyCandlestickPatternStep,
       Step calculateWeeklyIndicatorStep,
-      Step calculateWeeklyChartPatternStep) {
+      Step calculateWeeklyChartPatternStep,
+      Step calculateTradeDecisionStep) {
     NavigableMap<Integer, Step> steps = new TreeMap<>();
     steps.put(1, downloadDailyPriceStep);
     steps.put(2, calculateDailySupportResistanceStep);
@@ -171,6 +182,7 @@ public class PipelineConfig {
     steps.put(8, calculateWeeklyCandlestickPatternStep);
     steps.put(9, calculateWeeklyIndicatorStep);
     steps.put(10, calculateWeeklyChartPatternStep);
+    steps.put(11, calculateTradeDecisionStep);
     return buildJob(DAILY_PIPELINE_JOB, steps, jobRepository);
   }
 

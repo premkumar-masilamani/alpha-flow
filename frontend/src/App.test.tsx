@@ -17,6 +17,7 @@ vi.mock('./services/api', async (importOriginal) => {
         getSupportResistances: vi.fn(),
         getCandleData: vi.fn(),
         getCachedMarketHolidays: vi.fn(),
+        getLatestTradeDecision: vi.fn(),
     };
 });
 
@@ -46,11 +47,10 @@ describe('App Component', () => {
         ]);
         vi.mocked(api.getIndicatorConfigs).mockResolvedValue([]);
         vi.mocked(api.getIndicatorSeries).mockResolvedValue([]);
+        vi.mocked(api.getLatestTradeDecision).mockResolvedValue(null);
         vi.mocked(api.getTechnicalAnalysis).mockResolvedValue({
             symbol: 'NIFTY50',
             candle: null,
-            dailyIndicators: [],
-            weeklyIndicators: [],
         });
         vi.mocked(api.getCandlestickPatterns).mockResolvedValue([]);
         vi.mocked(api.getChartPatterns).mockResolvedValue([]);
@@ -83,8 +83,6 @@ describe('App Component', () => {
                 close: 22700.0,
                 vol: 5000000,
             },
-            dailyIndicators: [],
-            weeklyIndicators: [],
         });
         vi.mocked(api.getSupportResistances).mockResolvedValue([
             {
@@ -200,8 +198,6 @@ describe('App Component', () => {
         vi.mocked(api.getTechnicalAnalysis).mockResolvedValue({
             symbol: 'NIFTY50',
             candle: null,
-            dailyIndicators: [],
-            weeklyIndicators: [],
         });
         vi.mocked(api.getCandleData).mockResolvedValue([]);
 
@@ -275,5 +271,21 @@ describe('App Component', () => {
             expect(screen.getByLabelText('Corporate action detected for selected ticker')).toBeInTheDocument();
         });
         expect(screen.getByText('Obsolete Data')).toBeInTheDocument();
+    });
+
+    it('renders overall TradeDecisionBadge in the top header bar on both Technical Analysis and Technical Chart tabs', async () => {
+        window.history.replaceState({}, '', '/?ticker=NIFTY50&tab=charts');
+        vi.mocked(api.getLatestTradeDecision).mockResolvedValue({
+            date: '2026-11-30',
+            decision: 'BUY',
+            rules: [],
+        });
+
+        render(<App />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('trade-decision-badge')).toBeInTheDocument();
+        });
+        expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
     });
 });
