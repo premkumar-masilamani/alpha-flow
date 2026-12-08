@@ -29,28 +29,28 @@ class DailyEmaAlignmentTradeRuleTest {
   private final DailyEmaAlignmentTradeRule rule = new DailyEmaAlignmentTradeRule();
 
   @Test
-  void testPositiveCrossoverStateReturnsBuy() {
-    // 5 > 13 AND 5 > 26 (even when 13 < 26, no fresh crossover needed)
+  void testGoldenCrossoverAlignmentReturnsBuy() {
+    // 5 > 13 > 26 (all 3 EMAs positively aligned)
     TradeDecisionContext context =
         contextWith(
             bars("108", "109", "110", "112"),
-            bars("100", "101", "102", "103"),
-            bars("105", "105", "105", "105"));
+            bars("104", "105", "106", "107"),
+            bars("100", "100", "101", "102"));
     TradeRuleResult result = rule.evaluate(context);
 
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.BUY, result.action());
-    assertEquals(TradeRuleCondition.EMA_POSITIVE_CROSSOVER.name(), result.condition());
+    assertEquals(TradeRuleCondition.EMA_GOLDEN_CROSSOVER.name(), result.condition());
     assertEquals(new BigDecimal("112"), result.values().get(TradeRuleValueKey.EMA_FAST.getValue()));
     assertEquals(
-        new BigDecimal("103"), result.values().get(TradeRuleValueKey.EMA_MEDIUM.getValue()));
-    assertEquals(new BigDecimal("105"), result.values().get(TradeRuleValueKey.EMA_SLOW.getValue()));
+        new BigDecimal("107"), result.values().get(TradeRuleValueKey.EMA_MEDIUM.getValue()));
+    assertEquals(new BigDecimal("102"), result.values().get(TradeRuleValueKey.EMA_SLOW.getValue()));
     assertEquals(3, result.values().size());
   }
 
   @Test
   void testPositiveCrossoverWithMediumOrSlowWithinLast3CandlesReturnsBuy() {
-    // 5 EMA crosses above 13 EMA 2 candles ago while still below 26 EMA -> BUY
+    // 5 EMA crosses above 13 EMA within last 3 candles while still below 26 EMA -> BUY
     TradeRuleResult pcoMedium =
         rule.evaluate(
             contextWith(
@@ -74,17 +74,17 @@ class DailyEmaAlignmentTradeRuleTest {
   }
 
   @Test
-  void testNegativeCrossoverStateReturnsSell() {
-    // 5 < 13 AND 5 < 26 (no fresh crossover needed)
+  void testDeathCrossoverAlignmentReturnsSell() {
+    // 5 < 13 < 26 (all 3 EMAs negatively aligned)
     TradeRuleResult result =
         rule.evaluate(
             contextWith(
                 bars("95", "94", "93", "90"),
-                bars("105", "105", "105", "105"),
-                bars("100", "100", "100", "100")));
+                bars("100", "100", "99", "98"),
+                bars("105", "105", "105", "105")));
     assertTrue(result.sufficientData());
     assertEquals(TradeAction.SELL, result.action());
-    assertEquals(TradeRuleCondition.EMA_NEGATIVE_CROSSOVER.name(), result.condition());
+    assertEquals(TradeRuleCondition.EMA_DEATH_CROSSOVER.name(), result.condition());
   }
 
   @Test
@@ -113,19 +113,30 @@ class DailyEmaAlignmentTradeRuleTest {
   }
 
   @Test
-  void testBetweenEmasWithoutCrossoverOrWithConflictingCrossoversReturnsHold() {
-    // 5 EMA strictly between 13 and 26 for all 4 candles (no crossover) -> HOLD
-    TradeRuleResult sandwiched =
+  void testUnalignedWithoutRecentCrossoverOrWithConflictingCrossoversReturnsHold() {
+    // 5 > 26 > 13 without a recent crossover -> not Golden Crossover -> HOLD
+    TradeRuleResult unalignedBull =
         rule.evaluate(
             contextWith(
-                bars("105", "105", "105", "105"),
+                bars("110", "110", "110", "110"),
                 bars("100", "100", "100", "100"),
-                bars("110", "110", "110", "110")));
-    assertTrue(sandwiched.sufficientData());
-    assertEquals(TradeAction.HOLD, sandwiched.action());
-    assertNull(sandwiched.condition());
+                bars("105", "105", "105", "105")));
+    assertTrue(unalignedBull.sufficientData());
+    assertEquals(TradeAction.HOLD, unalignedBull.action());
+    assertNull(unalignedBull.condition());
 
-    // 5 EMA equal to both 13 and 26 -> HOLD
+    // 5 < 26 < 13 without a recent crossover -> not Death Crossover -> HOLD
+    TradeRuleResult unalignedBear =
+        rule.evaluate(
+            contextWith(
+                bars("95", "95", "95", "95"),
+                bars("105", "105", "105", "105"),
+                bars("100", "100", "100", "100")));
+    assertTrue(unalignedBear.sufficientData());
+    assertEquals(TradeAction.HOLD, unalignedBear.action());
+    assertNull(unalignedBear.condition());
+
+    // 5 EMA equal to 13 and 26 -> HOLD
     TradeRuleResult equalAll =
         rule.evaluate(
             contextWith(
@@ -146,16 +157,6 @@ class DailyEmaAlignmentTradeRuleTest {
     assertTrue(conflicting.sufficientData());
     assertEquals(TradeAction.HOLD, conflicting.action());
     assertNull(conflicting.condition());
-
-    // Non-crossover bounce at equality then drop below 13, while still above 26 -> HOLD when no
-    // valid PCO/NCO
-    TradeRuleResult noCrossHover =
-        rule.evaluate(
-            contextWith(
-                bars("99", "98", "97", "101"),
-                bars("100", "100", "100", "100"),
-                bars("110", "110", "110", "110")));
-    assertEquals(TradeAction.BUY, noCrossHover.action());
   }
 
   @Test

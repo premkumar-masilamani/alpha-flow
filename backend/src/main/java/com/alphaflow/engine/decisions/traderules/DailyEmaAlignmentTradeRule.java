@@ -15,17 +15,15 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Evaluates Daily EMA (5 / 13 / 26) crossover state and recent crossovers over the last 3 candles.
+ * Evaluates Daily EMA (5 / 13 / 26) alignment and recent crossovers over the last 3 candles.
  *
  * <ul>
- *   <li><b>BUY:</b> Fast EMA is in a positive crossover state ({@code emaFast > emaMedium &&
- *       emaFast > emaSlow}), OR {@code emaFast} had a positive crossover with {@code emaMedium} or
- *       {@code emaSlow} within the last 3 candles (and remains above it), without a conflicting
- *       sell signal.
- *   <li><b>SELL:</b> Fast EMA is in a negative crossover state ({@code emaFast < emaMedium &&
- *       emaFast < emaSlow}), OR {@code emaFast} had a negative crossover with {@code emaMedium} or
- *       {@code emaSlow} within the last 3 candles (and remains below it), without a conflicting buy
- *       signal.
+ *   <li><b>BUY:</b> Golden Crossover ({@code ema5 > ema13 > ema26}), OR {@code ema5} had a positive
+ *       crossover with {@code ema13} or {@code ema26} within the last 3 candles (and remains above
+ *       it), without a conflicting sell signal.
+ *   <li><b>SELL:</b> Death Crossover ({@code ema5 < ema13 < ema26}), OR {@code ema5} had a negative
+ *       crossover with {@code ema13} or {@code ema26} within the last 3 candles (and remains below
+ *       it), without a conflicting buy signal.
  *   <li><b>HOLD:</b> Default when neither BUY nor SELL condition holds (or signals conflict).
  * </ul>
  */
@@ -82,26 +80,33 @@ public class DailyEmaAlignmentTradeRule implements TradeRule {
             TradeRuleValueKey.EMA_MEDIUM.getValue(), currentMedium,
             TradeRuleValueKey.EMA_SLOW.getValue(), currentSlow);
 
-    boolean inPositiveState =
-        currentFast.compareTo(currentMedium) > 0 && currentFast.compareTo(currentSlow) > 0;
-    boolean inNegativeState =
-        currentFast.compareTo(currentMedium) < 0 && currentFast.compareTo(currentSlow) < 0;
+    boolean goldenCrossover =
+        currentFast.compareTo(currentMedium) > 0 && currentMedium.compareTo(currentSlow) > 0;
+    boolean deathCrossover =
+        currentFast.compareTo(currentMedium) < 0 && currentMedium.compareTo(currentSlow) < 0;
 
-    boolean buySignal =
-        inPositiveState
-            || hasPositiveCrossover(fastValues, mediumValues)
+    boolean recentPco =
+        hasPositiveCrossover(fastValues, mediumValues)
             || hasPositiveCrossover(fastValues, slowValues);
-    boolean sellSignal =
-        inNegativeState
-            || hasNegativeCrossover(fastValues, mediumValues)
+    boolean recentNco =
+        hasNegativeCrossover(fastValues, mediumValues)
             || hasNegativeCrossover(fastValues, slowValues);
 
+    boolean buySignal = goldenCrossover || recentPco;
+    boolean sellSignal = deathCrossover || recentNco;
+
     if (buySignal && !sellSignal) {
-      return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.BUY, TradeRuleCondition.EMA_POSITIVE_CROSSOVER, values);
+      TradeRuleCondition condition =
+          goldenCrossover
+              ? TradeRuleCondition.EMA_GOLDEN_CROSSOVER
+              : TradeRuleCondition.EMA_POSITIVE_CROSSOVER;
+      return TradeRuleResult.signal(RULE_NAME, TradeAction.BUY, condition, values);
     } else if (sellSignal && !buySignal) {
-      return TradeRuleResult.signal(
-          RULE_NAME, TradeAction.SELL, TradeRuleCondition.EMA_NEGATIVE_CROSSOVER, values);
+      TradeRuleCondition condition =
+          deathCrossover
+              ? TradeRuleCondition.EMA_DEATH_CROSSOVER
+              : TradeRuleCondition.EMA_NEGATIVE_CROSSOVER;
+      return TradeRuleResult.signal(RULE_NAME, TradeAction.SELL, condition, values);
     } else {
       return TradeRuleResult.hold(RULE_NAME, values);
     }
