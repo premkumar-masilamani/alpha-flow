@@ -31,7 +31,7 @@ describe('TradeDecisionBadge Component', () => {
                 }}
             />
         );
-        expect(screen.getByTestId('trade-decision-conviction')).toHaveTextContent('Cautious');
+        expect(screen.getByTestId('trade-decision-conviction')).toHaveTextContent('Caution');
     });
 
     it('renders loading, empty, and error states gracefully', () => {

@@ -64,7 +64,7 @@ export const TradeDecisionBadge: React.FC<TradeDecisionBadgeProps> = ({
                     data-testid="trade-decision-conviction"
                     className="px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-950/60 text-xs font-bold font-mono text-amber-300"
                 >
-                    Cautious
+                    Caution
                 </span>
             )}
             {TRADE_ACTIONS.map((action) => {
