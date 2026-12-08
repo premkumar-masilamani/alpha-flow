@@ -5,31 +5,27 @@ import com.alphaflow.engine.calculators.dtos.ChartPatternEvaluation;
 import com.alphaflow.engine.calculators.dtos.ChartPatternMatch;
 import com.alphaflow.engine.configs.ChartPatternConfig;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
+import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.pipeline.PipelineJob;
+import com.alphaflow.engine.structure.MarketStructureLoader;
+import com.alphaflow.engine.structure.PriceBarLoader;
+import com.alphaflow.engine.structure.dtos.MarketStructureSnapshot;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
 import com.alphaflow.persistence.entities.ChartPatternPivot;
 import com.alphaflow.persistence.entities.DailyChartPattern;
-import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.WeeklyChartPattern;
-import com.alphaflow.persistence.entities.WeeklyMarketStructure;
 import com.alphaflow.persistence.enums.ChartPatternStatus;
 import com.alphaflow.persistence.enums.ChartPatternType;
 import com.alphaflow.persistence.enums.DowTrend;
 import com.alphaflow.persistence.enums.SwingType;
 import com.alphaflow.persistence.repositories.DailyChartPatternRepository;
-import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
-import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyChartPatternRepository;
-import com.alphaflow.persistence.repositories.WeeklyMarketStructureRepository;
-import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
@@ -51,30 +47,24 @@ public class ChartPatternCalculator implements PipelineJob {
 
   private static final int MIN_PIVOTS_FOR_PATTERNS = 3;
 
-  private final DailyPriceRepository dailyPriceRepository;
-  private final WeeklyPriceRepository weeklyPriceRepository;
+  private final PriceBarLoader priceBarLoader;
+  private final MarketStructureLoader marketStructureLoader;
   private final DailyChartPatternRepository dailyChartPatternRepository;
   private final WeeklyChartPatternRepository weeklyChartPatternRepository;
-  private final DailyMarketStructureRepository dailyMarketStructureRepository;
-  private final WeeklyMarketStructureRepository weeklyMarketStructureRepository;
   private final TickerRepository tickerRepository;
 
   @Autowired @Lazy private ChartPatternCalculator selfProxy;
 
   public ChartPatternCalculator(
-      DailyPriceRepository dailyPriceRepository,
-      WeeklyPriceRepository weeklyPriceRepository,
+      PriceBarLoader priceBarLoader,
+      MarketStructureLoader marketStructureLoader,
       DailyChartPatternRepository dailyChartPatternRepository,
       WeeklyChartPatternRepository weeklyChartPatternRepository,
-      DailyMarketStructureRepository dailyMarketStructureRepository,
-      WeeklyMarketStructureRepository weeklyMarketStructureRepository,
       TickerRepository tickerRepository) {
-    this.dailyPriceRepository = dailyPriceRepository;
-    this.weeklyPriceRepository = weeklyPriceRepository;
+    this.priceBarLoader = priceBarLoader;
+    this.marketStructureLoader = marketStructureLoader;
     this.dailyChartPatternRepository = dailyChartPatternRepository;
     this.weeklyChartPatternRepository = weeklyChartPatternRepository;
-    this.dailyMarketStructureRepository = dailyMarketStructureRepository;
-    this.weeklyMarketStructureRepository = weeklyMarketStructureRepository;
     this.tickerRepository = tickerRepository;
   }
 
@@ -134,7 +124,7 @@ public class ChartPatternCalculator implements PipelineJob {
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void computeChartPatternsForTicker(
       Ticker ticker, Timeframe timeframe, LocalDate latestCalculatedDate) {
-    List<PriceBar> bars = loadBars(ticker, timeframe);
+    List<PriceBar> bars = priceBarLoader.loadBars(ticker, timeframe);
     if (bars.size() >= ChartPatternConfig.MIN_BARS) {
       LocalDate priceDate = bars.getLast().date();
       LocalDate cutoffDate =
@@ -151,11 +141,11 @@ public class ChartPatternCalculator implements PipelineJob {
         weeklyChartPatternRepository.deleteByTickerAndPriceDate(ticker, priceDate);
       }
 
-      List<SwingPoint> swings = new ArrayList<>();
-      Map<LocalDate, DowTrend> trendsByDate = new HashMap<>();
-      loadMarketStructureSwings(ticker, timeframe, bars, swings, trendsByDate);
+      MarketStructureSnapshot structure =
+          marketStructureLoader.loadMarketStructure(ticker, timeframe, bars);
 
-      List<ChartPatternMatch> matches = detectPatternsFromSwings(bars, swings, trendsByDate);
+      List<ChartPatternMatch> matches =
+          detectPatternsFromSwings(bars, structure.swings(), structure.trendsByDate());
       if (!matches.isEmpty()) {
         savePatterns(ticker, priceDate, timeframe, matches);
         log.info(
@@ -177,21 +167,6 @@ public class ChartPatternCalculator implements PipelineJob {
           ticker.getTickerSymbol(),
           timeframe,
           bars.size());
-    }
-  }
-
-  private List<PriceBar> loadBars(Ticker ticker, Timeframe timeframe) {
-    if (timeframe == Timeframe.DAILY) {
-      return dailyPriceRepository.findByTickerOrderByPriceDateAsc(ticker).stream()
-          .map(PriceBar::from)
-          .toList();
-    } else if (timeframe == Timeframe.WEEKLY) {
-      return weeklyPriceRepository.findByTickerOrderByPriceDateAsc(ticker).stream()
-          .map(PriceBar::from)
-          .toList();
-    } else {
-      log.error("Unsupported timeframe for loading bars: {}", timeframe);
-      throw new IllegalArgumentException("Unsupported timeframe: " + timeframe);
     }
   }
 
@@ -252,52 +227,6 @@ public class ChartPatternCalculator implements PipelineJob {
                       .build())
               .toList();
       weeklyChartPatternRepository.saveAll(entities);
-    }
-  }
-
-  private void loadMarketStructureSwings(
-      Ticker ticker,
-      Timeframe timeframe,
-      List<PriceBar> bars,
-      List<SwingPoint> swings,
-      Map<LocalDate, DowTrend> trendsByDate) {
-    Map<LocalDate, Integer> barIndexByDate = new HashMap<>(bars.size());
-    for (int i = 0; i < bars.size(); i++) {
-      barIndexByDate.put(bars.get(i).date(), i);
-    }
-
-    if (timeframe == Timeframe.DAILY) {
-      for (DailyMarketStructure structure :
-          dailyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker)) {
-        Integer barIndex = barIndexByDate.get(structure.getPriceDate());
-        if (barIndex != null) {
-          swings.add(
-              new SwingPoint(
-                  barIndex,
-                  structure.getPriceDate(),
-                  structure.getSwingPrice(),
-                  structure.getSwingType(),
-                  structure.getAtrAtSwing(),
-                  structure.getSwingConfirmedDate()));
-          trendsByDate.put(structure.getPriceDate(), structure.getTrend());
-        }
-      }
-    } else {
-      for (WeeklyMarketStructure structure :
-          weeklyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker)) {
-        Integer barIndex = barIndexByDate.get(structure.getPriceDate());
-        if (barIndex != null) {
-          swings.add(
-              new SwingPoint(
-                  barIndex,
-                  structure.getPriceDate(),
-                  structure.getSwingPrice(),
-                  structure.getSwingType(),
-                  structure.getAtrAtSwing(),
-                  structure.getSwingConfirmedDate()));
-          trendsByDate.put(structure.getPriceDate(), structure.getTrend());
-        }
-      }
     }
   }
 
@@ -825,7 +754,7 @@ public class ChartPatternCalculator implements PipelineJob {
   }
 
   private BigDecimal scalePrice(BigDecimal price) {
-    return price.setScale(ChartPatternConfig.PRICE_SCALE, RoundingMode.HALF_UP);
+    return IndicatorMath.publish(price);
   }
 
   private ChartPatternEvaluation evaluateStatusAndBreakout(

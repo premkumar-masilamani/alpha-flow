@@ -20,6 +20,8 @@ import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.structure.DowAtrSwingDetector;
 import com.alphaflow.engine.structure.DowTrendClassifier;
+import com.alphaflow.engine.structure.MarketStructureLoader;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
 import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailyPrice;
@@ -75,12 +77,11 @@ class ChartPatternCalculatorTest {
 
     calculator =
         new ChartPatternCalculator(
-            dailyPriceRepository,
-            weeklyPriceRepository,
+            new PriceBarLoader(dailyPriceRepository, weeklyPriceRepository),
+            new MarketStructureLoader(
+                dailyMarketStructureRepository, weeklyMarketStructureRepository),
             dailyChartPatternRepository,
             weeklyChartPatternRepository,
-            dailyMarketStructureRepository,
-            weeklyMarketStructureRepository,
             tickerRepository);
 
     ticker = Ticker.builder().tickerId(1L).tickerSymbol("AAPL").isActive(true).build();

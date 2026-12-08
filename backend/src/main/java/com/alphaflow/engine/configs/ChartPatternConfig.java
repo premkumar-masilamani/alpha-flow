@@ -19,9 +19,6 @@ public final class ChartPatternConfig {
   /** Precision context used for intermediate chart pattern ratio and target calculations. */
   public static final MathContext MATH_CONTEXT = new MathContext(18, RoundingMode.HALF_UP);
 
-  /** Decimal scale for persisted chart pattern price levels. */
-  public static final int PRICE_SCALE = 4;
-
   /** Constant divisor of 2 for midpoint and half-depth evaluations. */
   public static final BigDecimal TWO = new BigDecimal("2");
 

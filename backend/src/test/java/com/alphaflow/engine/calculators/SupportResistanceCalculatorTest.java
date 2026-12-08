@@ -18,6 +18,8 @@ import com.alphaflow.engine.configs.MarketStructureConfig;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.structure.DowAtrSwingDetector;
+import com.alphaflow.engine.structure.MarketStructureLoader;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
 import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailyPrice;
@@ -76,12 +78,10 @@ class SupportResistanceCalculatorTest {
 
     calculator =
         new SupportResistanceCalculator(
-            dailyPriceRepo,
-            weeklyPriceRepo,
+            new PriceBarLoader(dailyPriceRepo, weeklyPriceRepo),
+            new MarketStructureLoader(dailyMarketStructureRepo, weeklyMarketStructureRepo),
             dailySrRepo,
             weeklySrRepo,
-            dailyMarketStructureRepo,
-            weeklyMarketStructureRepo,
             tickerRepo);
 
     ticker =
@@ -596,16 +596,6 @@ class SupportResistanceCalculatorTest {
 
   @Test
   void testUnsupportedTimeframeBranchesThrowIllegalArgumentException() throws Exception {
-    Method loadBarsMethod =
-        SupportResistanceCalculator.class.getDeclaredMethod(
-            "loadBars", Ticker.class, Timeframe.class);
-    loadBarsMethod.setAccessible(true);
-    InvocationTargetException loadException =
-        assertThrows(
-            InvocationTargetException.class,
-            () -> loadBarsMethod.invoke(calculator, ticker, (Timeframe) null));
-    assertTrue(loadException.getCause() instanceof IllegalArgumentException);
-
     Method saveMethod =
         SupportResistanceCalculator.class.getDeclaredMethod(
             "saveSupportResistances", Ticker.class, List.class, Timeframe.class);

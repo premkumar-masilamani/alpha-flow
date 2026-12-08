@@ -3,7 +3,6 @@ package com.alphaflow.persistence.repositories;
 import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.Ticker;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -54,8 +53,6 @@ public interface DailyMarketStructureRepository extends JpaRepository<DailyMarke
       ORDER BY dms.priceDate ASC
       """)
   List<DailyMarketStructure> findSwingsByTickerOrderByPriceDateAsc(@Param("ticker") Ticker ticker);
-
-  Optional<DailyMarketStructure> findTopByTickerOrderByPriceDateDesc(Ticker ticker);
 
   @Modifying
   @Query("DELETE FROM DailyMarketStructure dms WHERE dms.ticker = :ticker")

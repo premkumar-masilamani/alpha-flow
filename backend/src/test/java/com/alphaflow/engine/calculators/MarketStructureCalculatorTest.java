@@ -19,6 +19,7 @@ import com.alphaflow.engine.configs.MarketStructureConfig;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.structure.DowAtrSwingDetector;
 import com.alphaflow.engine.structure.DowTrendClassifier;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.Ticker;
@@ -62,8 +63,7 @@ class MarketStructureCalculatorTest {
 
     calculator =
         new MarketStructureCalculator(
-            dailyPriceRepository,
-            weeklyPriceRepository,
+            new PriceBarLoader(dailyPriceRepository, weeklyPriceRepository),
             dailyMarketStructureRepository,
             weeklyMarketStructureRepository,
             new DowAtrSwingDetector(),

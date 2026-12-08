@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.Timeframe;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.persistence.entities.DailyCandlestickPattern;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.Ticker;
@@ -60,10 +61,11 @@ class CandlestickPatternCalculatorTest {
 
   @BeforeEach
   void setUp() {
+    PriceBarLoader priceBarLoader =
+        new PriceBarLoader(dailyPriceRepository, weeklyPriceRepository);
     calculator =
         new CandlestickPatternCalculator(
-            dailyPriceRepository,
-            weeklyPriceRepository,
+            priceBarLoader,
             dailyCandlestickPatternRepository,
             weeklyCandlestickPatternRepository,
             tickerRepository);

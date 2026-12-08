@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -83,8 +82,6 @@ public interface WeeklyMarketStructureRepository
       ORDER BY wms.priceDate ASC
       """)
   List<WeeklyMarketStructure> findSwingsByTickerOrderByPriceDateAsc(@Param("ticker") Ticker ticker);
-
-  Optional<WeeklyMarketStructure> findTopByTickerOrderByPriceDateDesc(Ticker ticker);
 
   @Modifying
   @Query("DELETE FROM WeeklyMarketStructure wms WHERE wms.ticker = :ticker")

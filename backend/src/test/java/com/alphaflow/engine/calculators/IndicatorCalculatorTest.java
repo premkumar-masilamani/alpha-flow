@@ -33,6 +33,7 @@ import com.alphaflow.engine.indicators.dtos.IndicatorParams;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.dtos.TickerIndicatorPlan;
 import com.alphaflow.engine.indicators.utils.IndicatorRegistry;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.Indicator;
@@ -161,6 +162,7 @@ class IndicatorCalculatorTest {
     calculator =
         new IndicatorCalculator(
             planner,
+            new PriceBarLoader(dailyRepo, weeklyRepo),
             dailyRepo,
             weeklyRepo,
             dailyIndicatorRepo,
@@ -800,15 +802,6 @@ class IndicatorCalculatorTest {
             InvocationTargetException.class,
             () -> loadMaxPriceDates.invoke(calculator, (Timeframe) null));
     assertInstanceOf(IllegalArgumentException.class, maxDatesEx.getCause());
-
-    Method loadFullBars =
-        IndicatorCalculator.class.getDeclaredMethod("loadFullBars", Ticker.class, Timeframe.class);
-    loadFullBars.setAccessible(true);
-    InvocationTargetException loadBarsEx =
-        assertThrows(
-            InvocationTargetException.class,
-            () -> loadFullBars.invoke(calculator, ticker, (Timeframe) null));
-    assertInstanceOf(IllegalArgumentException.class, loadBarsEx.getCause());
 
     Method computeAndSave =
         IndicatorCalculator.class.getDeclaredMethod(

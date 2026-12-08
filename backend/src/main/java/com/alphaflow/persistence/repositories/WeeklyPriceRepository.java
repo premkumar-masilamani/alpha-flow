@@ -45,9 +45,6 @@ public interface WeeklyPriceRepository extends JpaRepository<WeeklyPrice, Long> 
     return hasPendingWeeklyPrices(currentWeekMonday, isTradingWeekday);
   }
 
-  @Query("SELECT MAX(wp.priceDate) FROM WeeklyPrice wp WHERE wp.ticker = :ticker")
-  LocalDate findLatestPriceDateByTicker(@Param("ticker") Ticker ticker);
-
   @Query(
       """
       SELECT tk, MAX(wp.priceDate)

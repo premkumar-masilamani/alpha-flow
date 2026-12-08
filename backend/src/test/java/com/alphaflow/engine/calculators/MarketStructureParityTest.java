@@ -14,6 +14,8 @@ import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.structure.DowAtrSwingDetector;
 import com.alphaflow.engine.structure.DowTrendClassifier;
+import com.alphaflow.engine.structure.MarketStructureLoader;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
 import com.alphaflow.fixtures.CsvFixtureLoader;
 import com.alphaflow.persistence.entities.DailyChartPattern;
@@ -138,10 +140,10 @@ class MarketStructureParityTest {
         });
 
     // Step 1: Run MarketStructureCalculator for DAILY and WEEKLY.
+    PriceBarLoader priceBarLoader = new PriceBarLoader(dailyPriceRepo, weeklyPriceRepo);
     MarketStructureCalculator marketStructureCalculator =
         new MarketStructureCalculator(
-            dailyPriceRepo,
-            weeklyPriceRepo,
+            priceBarLoader,
             dailyMsRepo,
             weeklyMsRepo,
             swingDetector,
@@ -153,17 +155,17 @@ class MarketStructureParityTest {
     assertEquals(weeklyBars.size(), weeklyStore.size());
 
     // Step 2: Run SupportResistanceCalculator using persisted market structures.
+    MarketStructureLoader marketStructureLoader =
+        new MarketStructureLoader(dailyMsRepo, weeklyMsRepo);
     DailySupportResistanceRepository dailySrRepo = mock(DailySupportResistanceRepository.class);
     WeeklySupportResistanceRepository weeklySrRepo = mock(WeeklySupportResistanceRepository.class);
     TickerRepository tickerRepo = mock(TickerRepository.class);
     SupportResistanceCalculator srCalculator =
         new SupportResistanceCalculator(
-            dailyPriceRepo,
-            weeklyPriceRepo,
+            priceBarLoader,
+            marketStructureLoader,
             dailySrRepo,
             weeklySrRepo,
-            dailyMsRepo,
-            weeklyMsRepo,
             tickerRepo);
     srCalculator.computeSupportResistancesForTicker(ticker, Timeframe.DAILY, null);
     srCalculator.computeSupportResistancesForTicker(ticker, Timeframe.WEEKLY, null);
@@ -219,12 +221,10 @@ class MarketStructureParityTest {
     WeeklyChartPatternRepository weeklyCpRepo = mock(WeeklyChartPatternRepository.class);
     ChartPatternCalculator cpCalculator =
         new ChartPatternCalculator(
-            dailyPriceRepo,
-            weeklyPriceRepo,
+            priceBarLoader,
+            marketStructureLoader,
             dailyCpRepo,
             weeklyCpRepo,
-            dailyMsRepo,
-            weeklyMsRepo,
             tickerRepo);
     cpCalculator.computeChartPatternsForTicker(ticker, Timeframe.DAILY, null);
 

@@ -65,15 +65,11 @@ public interface WeeklyChartPatternRepository extends JpaRepository<WeeklyChartP
     return map;
   }
 
-  List<WeeklyChartPattern> findByTickerAndPriceDate(Ticker ticker, LocalDate priceDate);
-
   Page<WeeklyChartPattern> findByTickerAndPriceDateAndStatusInOrderByEndDateDesc(
       Ticker ticker,
       LocalDate priceDate,
       Collection<ChartPatternStatus> statuses,
       Pageable pageable);
-
-  boolean existsByTickerAndPriceDate(Ticker ticker, LocalDate priceDate);
 
   @Modifying(flushAutomatically = true)
   @Query(
