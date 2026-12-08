@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS public.daily_trade_decisions (
     ticker_id INT8 NOT NULL,
     price_date DATE NOT NULL,
     decision VARCHAR(16) NOT NULL,
+    conviction VARCHAR(16),
     rule_details JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_daily_trade_decisions_ticker

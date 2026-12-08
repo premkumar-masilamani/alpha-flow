@@ -9,6 +9,7 @@ import com.alphaflow.api.dtos.TradeDecisionDto;
 import com.alphaflow.api.services.TickerService;
 import com.alphaflow.api.services.TradeDecisionService;
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
 import com.alphaflow.persistence.entities.Ticker;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,7 +26,9 @@ class TradeDecisionControllerTest {
     Ticker ticker = Ticker.builder().tickerId(1L).tickerSymbol("AAPL").build();
 
     List<TradeDecisionDto> expected =
-        List.of(new TradeDecisionDto(LocalDate.of(2026, 11, 27), TradeAction.BUY, List.of()));
+        List.of(
+            new TradeDecisionDto(
+                LocalDate.of(2026, 11, 27), TradeAction.BUY, TradeConviction.HIGH, List.of()));
     when(tickerService.getTicker("AAPL")).thenReturn(ticker);
     when(tradeDecisionService.getTradeDecisions(ticker, 0, 1000)).thenReturn(expected);
 

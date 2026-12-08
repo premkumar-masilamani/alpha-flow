@@ -1,12 +1,15 @@
 package com.alphaflow.engine.decisions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
+import com.alphaflow.common.enums.TradeRuleCategory;
 import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.engine.decisions.traderules.TradeRule;
 import java.math.BigDecimal;
@@ -34,73 +37,124 @@ class TradeDecisionEvaluatorTest {
               new BigDecimal("30")));
 
   @Test
-  void testConstructorRejectsNullOrEmptyRules() {
+  void testConstructorRejectsNullEmptyOrConfirmationOnlyRules() {
     assertThrows(IllegalArgumentException.class, () -> new TradeDecisionEvaluator(null));
     assertThrows(IllegalArgumentException.class, () -> new TradeDecisionEvaluator(List.of()));
+
+    TradeRule confirmationOnly =
+        stubRule(TradeRuleCategory.CONFIRMATION, TradeRuleResult.hold("VOL", Map.of()));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new TradeDecisionEvaluator(List.of(confirmationOnly)));
   }
 
   @Test
-  void testStrictConsensusBuyWhenAllRulesBuy() {
-    TradeRule firstRule =
+  void testStrictConsensusBuyWithHighAndCautiousConviction() {
+    TradeRule firstSignal =
         stubRule(
+            TradeRuleCategory.SIGNAL,
             TradeRuleResult.signal(
                 "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
-    TradeRule secondRule =
+    TradeRule secondSignal =
         stubRule(
+            TradeRuleCategory.SIGNAL,
             TradeRuleResult.signal("R2", TradeAction.BUY, TradeRuleCondition.RSI_UPTICK, Map.of()));
-    TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
+    TradeRule confirmingVolume =
+        stubRule(
+            TradeRuleCategory.CONFIRMATION,
+            TradeRuleResult.signal(
+                "VOL", TradeAction.BUY, TradeRuleCondition.VOLUME_GREEN_HEAVY, Map.of()));
 
-    Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);
-    assertTrue(evaluation.isPresent());
-    assertEquals(TradeAction.BUY, evaluation.get().decision());
-    assertEquals(2, evaluation.get().ruleResults().size());
+    TradeDecisionEvaluator highEvaluator =
+        new TradeDecisionEvaluator(List.of(firstSignal, secondSignal, confirmingVolume));
+    Optional<TradeDecisionEvaluation> highEval = highEvaluator.evaluate(EMPTY_CONTEXT);
+    assertTrue(highEval.isPresent());
+    assertEquals(TradeAction.BUY, highEval.get().decision());
+    assertEquals(TradeConviction.HIGH, highEval.get().conviction());
+    assertEquals(3, highEval.get().ruleResults().size());
+
+    // Volume HOLD does not veto BUY — downgrades conviction to CAUTIOUS (1% risk)
+    TradeRule lightVolume =
+        stubRule(TradeRuleCategory.CONFIRMATION, TradeRuleResult.hold("VOL", Map.of()));
+    TradeDecisionEvaluator cautiousEvaluator =
+        new TradeDecisionEvaluator(List.of(firstSignal, secondSignal, lightVolume));
+    Optional<TradeDecisionEvaluation> cautiousEval = cautiousEvaluator.evaluate(EMPTY_CONTEXT);
+    assertTrue(cautiousEval.isPresent());
+    assertEquals(TradeAction.BUY, cautiousEval.get().decision());
+    assertEquals(TradeConviction.CAUTIOUS, cautiousEval.get().conviction());
   }
 
   @Test
-  void testStrictConsensusSellWhenAllRulesSell() {
-    TradeRule firstRule =
+  void testStrictConsensusSellWithHighAndCautiousConviction() {
+    TradeRule firstSignal =
         stubRule(
+            TradeRuleCategory.SIGNAL,
             TradeRuleResult.signal(
                 "R1", TradeAction.SELL, TradeRuleCondition.MACD_DOWNTICK, Map.of()));
-    TradeRule secondRule =
+    TradeRule secondSignal =
         stubRule(
+            TradeRuleCategory.SIGNAL,
             TradeRuleResult.signal(
                 "R2", TradeAction.SELL, TradeRuleCondition.RSI_DOWNTICK, Map.of()));
-    TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
+    TradeRule confirmingVolume =
+        stubRule(
+            TradeRuleCategory.CONFIRMATION,
+            TradeRuleResult.signal(
+                "VOL", TradeAction.SELL, TradeRuleCondition.VOLUME_RED_HEAVY, Map.of()));
 
+    TradeDecisionEvaluator evaluator =
+        new TradeDecisionEvaluator(List.of(firstSignal, secondSignal, confirmingVolume));
     Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);
     assertTrue(evaluation.isPresent());
     assertEquals(TradeAction.SELL, evaluation.get().decision());
+    assertEquals(TradeConviction.HIGH, evaluation.get().conviction());
+
+    TradeRule nonConfirmingVolume =
+        stubRule(TradeRuleCategory.CONFIRMATION, TradeRuleResult.hold("VOL", Map.of()));
+    TradeDecisionEvaluator cautiousEvaluator =
+        new TradeDecisionEvaluator(List.of(firstSignal, secondSignal, nonConfirmingVolume));
+    Optional<TradeDecisionEvaluation> cautious = cautiousEvaluator.evaluate(EMPTY_CONTEXT);
+    assertTrue(cautious.isPresent());
+    assertEquals(TradeAction.SELL, cautious.get().decision());
+    assertEquals(TradeConviction.CAUTIOUS, cautious.get().conviction());
   }
 
   @Test
-  void testStrictConsensusHoldWhenRulesDisagree() {
-    TradeRule firstRule =
+  void testStrictConsensusHoldHasNullConviction() {
+    TradeRule firstSignal =
         stubRule(
+            TradeRuleCategory.SIGNAL,
             TradeRuleResult.signal(
                 "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
-    TradeRule secondRule = stubRule(TradeRuleResult.hold("R2", Map.of()));
-    TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
+    TradeRule secondSignal =
+        stubRule(TradeRuleCategory.SIGNAL, TradeRuleResult.hold("R2", Map.of()));
+    TradeDecisionEvaluator evaluator =
+        new TradeDecisionEvaluator(List.of(firstSignal, secondSignal));
 
     Optional<TradeDecisionEvaluation> evaluation = evaluator.evaluate(EMPTY_CONTEXT);
     assertTrue(evaluation.isPresent());
     assertEquals(TradeAction.HOLD, evaluation.get().decision());
+    assertNull(evaluation.get().conviction());
   }
 
   @Test
   void testReturnsEmptyWhenAnyRuleHasInsufficientData() {
-    TradeRule firstRule =
+    TradeRule firstSignal =
         stubRule(
+            TradeRuleCategory.SIGNAL,
             TradeRuleResult.signal(
                 "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
-    TradeRule secondRule = stubRule(TradeRuleResult.insufficient("R2"));
-    TradeDecisionEvaluator evaluator = new TradeDecisionEvaluator(List.of(firstRule, secondRule));
+    TradeRule secondSignal =
+        stubRule(TradeRuleCategory.SIGNAL, TradeRuleResult.insufficient("R2"));
+    TradeDecisionEvaluator evaluator =
+        new TradeDecisionEvaluator(List.of(firstSignal, secondSignal));
 
     assertTrue(evaluator.evaluate(EMPTY_CONTEXT).isEmpty());
   }
 
-  private TradeRule stubRule(TradeRuleResult result) {
+  private TradeRule stubRule(TradeRuleCategory category, TradeRuleResult result) {
     TradeRule rule = mock(TradeRule.class);
+    when(rule.getCategory()).thenReturn(category);
     when(rule.evaluate(EMPTY_CONTEXT)).thenReturn(result);
     return rule;
   }

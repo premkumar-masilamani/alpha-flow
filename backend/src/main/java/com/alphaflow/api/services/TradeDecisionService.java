@@ -44,6 +44,7 @@ public class TradeDecisionService {
                     new TradeRuleVerdictDto(
                         detail.ruleName(), detail.action(), detail.condition(), detail.values()))
             .toList();
-    return new TradeDecisionDto(decision.getPriceDate(), decision.getDecision(), rules);
+    return new TradeDecisionDto(
+        decision.getPriceDate(), decision.getDecision(), decision.getConviction(), rules);
   }
 }

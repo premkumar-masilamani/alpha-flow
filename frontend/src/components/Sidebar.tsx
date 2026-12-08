@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, ChevronRight, AlertTriangle } from 'lucide-react';
-import type { Ticker, TickerType, Country, TradeAction } from '../services/api';
+import type { Ticker, TickerType, Country, TradeAction, TradeConviction } from '../services/api';
 
 const DECISION_ROW_STYLES: Record<TradeAction, { default: string; selected: string }> = {
     BUY: {
@@ -31,6 +31,12 @@ const DECISION_SORT_ORDER: Record<TradeAction, number> = {
 
 const getDecisionRank = (decision?: TradeAction | null): number => {
     return decision ? DECISION_SORT_ORDER[decision] : 3;
+};
+
+const getConvictionRank = (conviction?: TradeConviction | null): number => {
+    if (conviction === 'HIGH') return 0;
+    if (conviction === 'CAUTIOUS') return 1;
+    return 2;
 };
 
 interface SidebarProps {
@@ -80,9 +86,14 @@ const Sidebar: React.FC<SidebarProps> = ({ tickers, selectedTicker, onSelectTick
         return Array.from(groups.values())
             .map((group) => ({
                 ...group,
-                items: [...group.items].sort(
-                    (a, b) => getDecisionRank(a.tradeDecision) - getDecisionRank(b.tradeDecision)
-                ),
+                items: [...group.items].sort((a, b) => {
+                    const decisionDiff =
+                        getDecisionRank(a.tradeDecision) - getDecisionRank(b.tradeDecision);
+                    if (decisionDiff !== 0) return decisionDiff;
+                    return (
+                        getConvictionRank(a.tradeConviction) - getConvictionRank(b.tradeConviction)
+                    );
+                }),
             }))
             .sort((a, b) => {
                 // Show indices first, followed by stocks
@@ -135,6 +146,23 @@ const Sidebar: React.FC<SidebarProps> = ({ tickers, selectedTicker, onSelectTick
                                                 aria-label="Stale data detected"
                                             >
                                                 <AlertTriangle size={13} />
+                                            </span>
+                                        )}
+                                        {decision && decision !== 'HOLD' && ticker.tradeConviction && (
+                                            <span
+                                                data-testid={`sidebar-conviction-${ticker.symbol}`}
+                                                title={
+                                                    ticker.tradeConviction === 'HIGH'
+                                                        ? 'High conviction (2% risk)'
+                                                        : 'Cautious — light volume (1% risk)'
+                                                }
+                                                className={`text-[10px] font-mono font-bold px-1 py-0.2 rounded border ${
+                                                    ticker.tradeConviction === 'HIGH'
+                                                        ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-300'
+                                                        : 'border-amber-500/50 bg-amber-950/60 text-amber-300'
+                                                }`}
+                                            >
+                                                {ticker.tradeConviction === 'HIGH' ? '2%' : '1%'}
                                             </span>
                                         )}
                                         {decision && (

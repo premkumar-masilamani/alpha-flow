@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.alphaflow.api.dtos.TickerDto;
 import com.alphaflow.api.services.TickerService;
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +26,8 @@ class TickerControllerTest {
             com.alphaflow.persistence.enums.TickerType.STOCK,
             com.alphaflow.persistence.enums.Country.US,
             true,
-            TradeAction.BUY);
+            TradeAction.BUY,
+            TradeConviction.HIGH);
 
     when(service.getAllTickers()).thenReturn(List.of(dto));
 
@@ -53,7 +55,8 @@ class TickerControllerTest {
             com.alphaflow.persistence.enums.TickerType.INDEX,
             com.alphaflow.persistence.enums.Country.IN,
             false,
-            TradeAction.HOLD);
+            TradeAction.HOLD,
+            null);
 
     when(service.getTickerBySymbol("^NSEI")).thenReturn(dto);
 

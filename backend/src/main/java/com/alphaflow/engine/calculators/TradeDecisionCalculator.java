@@ -167,6 +167,7 @@ public class TradeDecisionCalculator implements PipelineJob {
                 .ticker(ticker)
                 .priceDate(evaluationDate)
                 .decision(evaluation.get().decision())
+                .conviction(evaluation.get().conviction())
                 .ruleDetails(toRuleDetails(evaluation.get()))
                 .build());
       } else {

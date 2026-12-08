@@ -4,12 +4,13 @@ import TradeDecisionCard from './TradeDecisionCard';
 import TradeDecisionBadge from './TradeDecisionBadge';
 
 describe('TradeDecisionBadge Component', () => {
-    it('renders prominent BUY/SELL/HOLD buttons with active state', () => {
-        render(
+    it('renders prominent BUY/SELL/HOLD buttons with active state and risk conviction pill', () => {
+        const { rerender } = render(
             <TradeDecisionBadge
                 decision={{
                     date: '2026-11-30',
                     decision: 'BUY',
+                    conviction: 'HIGH',
                     rules: [],
                 }}
             />
@@ -18,6 +19,19 @@ describe('TradeDecisionBadge Component', () => {
         expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByTestId('trade-decision-btn-sell')).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByTestId('trade-decision-btn-hold')).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByTestId('trade-decision-conviction')).toHaveTextContent('2% Risk');
+
+        rerender(
+            <TradeDecisionBadge
+                decision={{
+                    date: '2026-11-30',
+                    decision: 'BUY',
+                    conviction: 'CAUTIOUS',
+                    rules: [],
+                }}
+            />
+        );
+        expect(screen.getByTestId('trade-decision-conviction')).toHaveTextContent('1% Risk · Cautious');
     });
 
     it('renders loading, empty, and error states gracefully', () => {

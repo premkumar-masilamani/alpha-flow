@@ -1,6 +1,7 @@
 package com.alphaflow.engine.decisions.traderules;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCategory;
 import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.engine.decisions.DailyCandleSnapshot;
@@ -30,6 +31,11 @@ public class DailyVolumeTradeRule implements TradeRule {
 
   public static final String RULE_NAME = "DAILY_VOLUME";
   public static final int REQUIRED_BARS = 1;
+
+  @Override
+  public TradeRuleCategory getCategory() {
+    return TradeRuleCategory.CONFIRMATION;
+  }
 
   @Override
   public TradeRuleResult evaluate(TradeDecisionContext context) {

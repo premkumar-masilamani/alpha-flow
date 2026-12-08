@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.TradeDecisionDto;
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.TradeRuleDetail;
@@ -38,6 +39,7 @@ class TradeDecisionServiceTest {
             .ticker(ticker)
             .priceDate(date)
             .decision(TradeAction.BUY)
+            .conviction(TradeConviction.HIGH)
             .ruleDetails(List.of(macdDetail))
             .build();
 
@@ -48,6 +50,7 @@ class TradeDecisionServiceTest {
     assertEquals(1, result.size());
     assertEquals(date, result.getFirst().date());
     assertEquals(TradeAction.BUY, result.getFirst().decision());
+    assertEquals(TradeConviction.HIGH, result.getFirst().conviction());
     assertEquals(1, result.getFirst().rules().size());
     assertEquals("WEEKLY_MACD", result.getFirst().rules().getFirst().ruleName());
     assertEquals(BigDecimal.ONE, result.getFirst().rules().getFirst().values().get("macd"));

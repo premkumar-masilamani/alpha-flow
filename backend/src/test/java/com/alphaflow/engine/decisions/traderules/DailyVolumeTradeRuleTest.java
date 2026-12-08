@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeRuleCategory;
 import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.engine.decisions.DailyCandleSnapshot;
@@ -28,6 +29,11 @@ class DailyVolumeTradeRuleTest {
           new BigDecimal("80"), new BigDecimal("20"), new BigDecimal("70"), new BigDecimal("30"));
 
   private final DailyVolumeTradeRule rule = new DailyVolumeTradeRule();
+
+  @Test
+  void testCategoryIsConfirmation() {
+    assertEquals(TradeRuleCategory.CONFIRMATION, rule.getCategory());
+  }
 
   @Test
   void testGreenCandleWithHeavyVolumeReturnsBuy() {

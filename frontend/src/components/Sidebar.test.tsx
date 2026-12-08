@@ -140,9 +140,9 @@ describe('Sidebar Component', () => {
     it('color-codes tickers, renders glowing dots, and orders tickers BUY -> SELL -> HOLD within each category', () => {
         const tickersWithDecisions: Ticker[] = [
             { id: 4, symbol: 'TSLA', name: 'Tesla Inc.', type: 'STOCK', country: 'US', tradeDecision: null },
-            { id: 3, symbol: 'MSFT', name: 'Microsoft Corp', type: 'STOCK', country: 'US', tradeDecision: 'HOLD' },
-            { id: 2, symbol: 'AAPL', name: 'Apple Inc.', type: 'STOCK', country: 'US', tradeDecision: 'SELL' },
-            { id: 1, symbol: 'NVDA', name: 'NVIDIA Corp', type: 'STOCK', country: 'US', tradeDecision: 'BUY' },
+            { id: 3, symbol: 'MSFT', name: 'Microsoft Corp', type: 'STOCK', country: 'US', tradeDecision: 'HOLD', tradeConviction: null },
+            { id: 2, symbol: 'AAPL', name: 'Apple Inc.', type: 'STOCK', country: 'US', tradeDecision: 'SELL', tradeConviction: 'CAUTIOUS' },
+            { id: 1, symbol: 'NVDA', name: 'NVIDIA Corp', type: 'STOCK', country: 'US', tradeDecision: 'BUY', tradeConviction: 'HIGH' },
         ];
 
         render(
@@ -157,8 +157,8 @@ describe('Sidebar Component', () => {
             .getAllByRole('button')
             .filter((btn) => !btn.textContent?.includes('US - STOCK'));
         expect(tickerButtons.map((btn) => btn.textContent)).toEqual([
-            'NVDANVIDIA Corp',
-            'AAPLApple Inc.',
+            'NVDA2%NVIDIA Corp',
+            'AAPL1%Apple Inc.',
             'MSFTMicrosoft Corp',
             'TSLATesla Inc.',
         ]);

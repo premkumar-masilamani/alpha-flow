@@ -1,6 +1,7 @@
 package com.alphaflow.persistence.entities;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -59,6 +60,10 @@ public class DailyTradeDecision {
   @Enumerated(EnumType.STRING)
   @Column(name = "decision", length = 16, nullable = false)
   private TradeAction decision;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "conviction", length = 16)
+  private TradeConviction conviction;
 
   @JdbcTypeCode(SqlTypes.JSON)
   @Column(name = "rule_details", nullable = false)

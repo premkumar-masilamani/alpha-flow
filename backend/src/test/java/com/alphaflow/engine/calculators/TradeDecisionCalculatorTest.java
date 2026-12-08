@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
 import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.common.enums.TradeRuleValueKey;
 import com.alphaflow.engine.calculators.cache.IndicatorDefinitions;
@@ -296,7 +297,8 @@ class TradeDecisionCalculatorTest {
                             TradeRuleValueKey.SIGNAL.getValue(),
                             BigDecimal.ZERO));
                 return Optional.of(
-                    new TradeDecisionEvaluation(TradeAction.BUY, List.of(macdResult)));
+                    new TradeDecisionEvaluation(
+                        TradeAction.BUY, TradeConviction.CAUTIOUS, List.of(macdResult)));
               }
               return Optional.empty();
             });
@@ -308,6 +310,7 @@ class TradeDecisionCalculatorTest {
     assertEquals(1, captor.getValue().size());
     assertEquals(day2, captor.getValue().getFirst().getPriceDate());
     assertEquals(TradeAction.BUY, captor.getValue().getFirst().getDecision());
+    assertEquals(TradeConviction.CAUTIOUS, captor.getValue().getFirst().getConviction());
     assertEquals(1, captor.getValue().getFirst().getRuleDetails().size());
     assertEquals(
         WeeklyMacdTradeRule.RULE_NAME,

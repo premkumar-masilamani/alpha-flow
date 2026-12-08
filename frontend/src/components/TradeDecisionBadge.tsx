@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LatestTradeDecision, TradeAction } from '../services/api';
+import type { LatestTradeDecision, TradeAction, TradeConviction } from '../services/api';
 
 const TRADE_ACTIONS: TradeAction[] = ['BUY', 'SELL', 'HOLD'];
 
@@ -13,6 +13,17 @@ const ACTIVE_DOT_STYLES: Record<TradeAction, string> = {
     BUY: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]',
     SELL: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.9)]',
     HOLD: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]',
+};
+
+const CONVICTION_BADGE: Record<TradeConviction, { label: string; className: string }> = {
+    HIGH: {
+        label: '2% Risk',
+        className: 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300',
+    },
+    CAUTIOUS: {
+        label: '1% Risk · Cautious',
+        className: 'bg-amber-950/60 border-amber-500/60 text-amber-300',
+    },
 };
 
 export interface TradeDecisionBadgeProps {
@@ -50,6 +61,11 @@ export const TradeDecisionBadge: React.FC<TradeDecisionBadgeProps> = ({
         );
     }
 
+    const convictionBadge =
+        decision.decision !== 'HOLD' && decision.conviction
+            ? CONVICTION_BADGE[decision.conviction]
+            : null;
+
     return (
         <div
             data-testid="trade-decision-badge"
@@ -57,6 +73,14 @@ export const TradeDecisionBadge: React.FC<TradeDecisionBadgeProps> = ({
             role="group"
             aria-label="Trade Decision Signal"
         >
+            {convictionBadge && (
+                <span
+                    data-testid="trade-decision-conviction"
+                    className={`px-2.5 py-1.5 rounded-md border text-xs font-bold font-mono ${convictionBadge.className}`}
+                >
+                    {convictionBadge.label}
+                </span>
+            )}
             {TRADE_ACTIONS.map((action) => {
                 const isActive = decision.decision === action;
                 return (

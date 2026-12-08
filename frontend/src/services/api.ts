@@ -100,6 +100,7 @@ export interface Ticker {
     country?: Country;
     isStale?: boolean;
     tradeDecision?: TradeAction | null;
+    tradeConviction?: TradeConviction | null;
 }
 
 export interface DailyCandleData {
@@ -376,6 +377,7 @@ export const getChartPatterns = async (
 };
 
 export type TradeAction = 'BUY' | 'SELL' | 'HOLD';
+export type TradeConviction = 'HIGH' | 'CAUTIOUS';
 
 export interface TradeRuleVerdict {
     ruleName: string;
@@ -387,6 +389,7 @@ export interface TradeRuleVerdict {
 export interface LatestTradeDecision {
     date: string;
     decision: TradeAction;
+    conviction?: TradeConviction | null;
     rules: TradeRuleVerdict[];
 }
 

@@ -8,13 +8,13 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.api.dtos.TickerDto;
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -69,7 +69,11 @@ class TickerServiceTest {
     when(repo.findByTickerSymbolIgnoreCase("AAPL")).thenReturn(Optional.of(ticker));
     when(decisionRepo.findTopByTickerOrderByPriceDateDesc(ticker))
         .thenReturn(
-            Optional.of(DailyTradeDecision.builder().decision(TradeAction.SELL).build()));
+            Optional.of(
+                DailyTradeDecision.builder()
+                    .decision(TradeAction.SELL)
+                    .conviction(TradeConviction.CAUTIOUS)
+                    .build()));
 
     TickerService service = new TickerService(repo, decisionRepo);
     TickerDto dto = service.getTickerBySymbol("AAPL");
@@ -79,6 +83,7 @@ class TickerServiceTest {
     assertEquals(com.alphaflow.persistence.enums.TickerType.STOCK, dto.tickerType());
     assertEquals(com.alphaflow.persistence.enums.Country.US, dto.country());
     assertEquals(TradeAction.SELL, dto.tradeDecision());
+    assertEquals(TradeConviction.CAUTIOUS, dto.tradeConviction());
   }
 
   @Test
@@ -113,8 +118,13 @@ class TickerServiceTest {
     TickerRepository repo = mock(TickerRepository.class);
     DailyTradeDecisionRepository decisionRepo = mock(DailyTradeDecisionRepository.class);
     when(repo.findByIsActiveTrue()).thenReturn(List.of(tickerStock, tickerIndex));
-    when(decisionRepo.findLatestDecisionPerActiveTicker())
-        .thenReturn(Map.of(1L, TradeAction.BUY));
+    DailyTradeDecision aaplDecision =
+        DailyTradeDecision.builder()
+            .ticker(tickerStock)
+            .decision(TradeAction.BUY)
+            .conviction(TradeConviction.HIGH)
+            .build();
+    when(decisionRepo.findLatestDecisionsForActiveTickers()).thenReturn(List.of(aaplDecision));
 
     TickerService service = new TickerService(repo, decisionRepo);
     List<TickerDto> list = service.getAllTickers();
@@ -124,9 +134,11 @@ class TickerServiceTest {
     assertEquals(com.alphaflow.persistence.enums.TickerType.STOCK, list.getFirst().tickerType());
     assertEquals(com.alphaflow.persistence.enums.Country.US, list.getFirst().country());
     assertEquals(TradeAction.BUY, list.getFirst().tradeDecision());
+    assertEquals(TradeConviction.HIGH, list.getFirst().tradeConviction());
     assertEquals("^NSEI", list.getLast().tickerSymbol());
     assertEquals(com.alphaflow.persistence.enums.TickerType.INDEX, list.getLast().tickerType());
     assertEquals(com.alphaflow.persistence.enums.Country.IN, list.getLast().country());
     assertNull(list.getLast().tradeDecision());
+    assertNull(list.getLast().tradeConviction());
   }
 }

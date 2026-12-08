@@ -3,6 +3,7 @@ package com.alphaflow.api.services;
 import com.alphaflow.api.dtos.TickerDto;
 import com.alphaflow.api.mappers.TickerMapper;
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.common.enums.TradeConviction;
 import com.alphaflow.common.exceptions.ResourceNotFoundException;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
@@ -10,6 +11,8 @@ import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,19 +48,29 @@ public class TickerService {
     log.debug("Fetching ticker for symbol: {}", symbol);
 
     Ticker ticker = getTicker(symbol);
-    TradeAction latestDecision =
-        dailyTradeDecisionRepository
-            .findTopByTickerOrderByPriceDateDesc(ticker)
-            .map(DailyTradeDecision::getDecision)
-            .orElse(null);
-    return TickerMapper.toDto(ticker, latestDecision);
+    DailyTradeDecision latest =
+        dailyTradeDecisionRepository.findTopByTickerOrderByPriceDateDesc(ticker).orElse(null);
+    TradeAction action = (latest != null) ? latest.getDecision() : null;
+    TradeConviction conviction = (latest != null) ? latest.getConviction() : null;
+    return TickerMapper.toDto(ticker, action, conviction);
   }
 
   public List<TickerDto> getAllTickers() {
-    Map<Long, TradeAction> latestDecisions =
-        dailyTradeDecisionRepository.findLatestDecisionPerActiveTicker();
+    Map<Long, DailyTradeDecision> latestByTickerId =
+        dailyTradeDecisionRepository.findLatestDecisionsForActiveTickers().stream()
+            .collect(
+                Collectors.toMap(
+                    decision -> decision.getTicker().getTickerId(),
+                    Function.identity(),
+                    (left, right) -> left));
     return tickerRepository.findByIsActiveTrue().stream()
-        .map(ticker -> TickerMapper.toDto(ticker, latestDecisions.get(ticker.getTickerId())))
+        .map(
+            ticker -> {
+              DailyTradeDecision latest = latestByTickerId.get(ticker.getTickerId());
+              TradeAction action = (latest != null) ? latest.getDecision() : null;
+              TradeConviction conviction = (latest != null) ? latest.getConviction() : null;
+              return TickerMapper.toDto(ticker, action, conviction);
+            })
         .toList();
   }
 }
