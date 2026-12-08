@@ -1,6 +1,6 @@
 package com.alphaflow.engine.structure.dtos;
 
-import com.alphaflow.engine.structure.enums.SwingType;
+import com.alphaflow.persistence.enums.SwingType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -13,6 +13,12 @@ import java.time.LocalDate;
  *     low} for {@link SwingType#LOW})
  * @param type structural polarity of the pivot
  * @param atrAtSwing rolling Wilder ATR recorded on the pivot bar
+ * @param confirmationDate calendar date of the bar whose Close retracement confirmed the pivot
  */
 public record SwingPoint(
-    int barIndex, LocalDate date, BigDecimal price, SwingType type, BigDecimal atrAtSwing) {}
+    int barIndex,
+    LocalDate date,
+    BigDecimal price,
+    SwingType type,
+    BigDecimal atrAtSwing,
+    LocalDate confirmationDate) {}

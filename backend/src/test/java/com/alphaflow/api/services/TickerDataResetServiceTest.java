@@ -13,6 +13,7 @@ import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.DailyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.DailyChartPatternRepository;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailySupportResistanceRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
@@ -20,6 +21,7 @@ import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.WeeklyChartPatternRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
+import com.alphaflow.persistence.repositories.WeeklyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import com.alphaflow.persistence.repositories.WeeklySupportResistanceRepository;
 import java.util.Optional;
@@ -39,6 +41,8 @@ class TickerDataResetServiceTest {
   private WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository;
   private DailyChartPatternRepository dailyChartPatternRepository;
   private WeeklyChartPatternRepository weeklyChartPatternRepository;
+  private DailyMarketStructureRepository dailyMarketStructureRepository;
+  private WeeklyMarketStructureRepository weeklyMarketStructureRepository;
   private DailyTradeDecisionRepository dailyTradeDecisionRepository;
   private TickerDataResetService service;
 
@@ -55,6 +59,8 @@ class TickerDataResetServiceTest {
     weeklyCandlestickPatternRepository = mock(WeeklyCandlestickPatternRepository.class);
     dailyChartPatternRepository = mock(DailyChartPatternRepository.class);
     weeklyChartPatternRepository = mock(WeeklyChartPatternRepository.class);
+    dailyMarketStructureRepository = mock(DailyMarketStructureRepository.class);
+    weeklyMarketStructureRepository = mock(WeeklyMarketStructureRepository.class);
     dailyTradeDecisionRepository = mock(DailyTradeDecisionRepository.class);
 
     service =
@@ -70,6 +76,8 @@ class TickerDataResetServiceTest {
             weeklyCandlestickPatternRepository,
             dailyChartPatternRepository,
             weeklyChartPatternRepository,
+            dailyMarketStructureRepository,
+            weeklyMarketStructureRepository,
             dailyTradeDecisionRepository);
   }
 
@@ -98,6 +106,8 @@ class TickerDataResetServiceTest {
     verify(weeklySupportResistanceRepository).deleteByTicker(ticker);
     verify(dailyIndicatorRepository).deleteByTicker(ticker);
     verify(weeklyIndicatorRepository).deleteByTicker(ticker);
+    verify(dailyMarketStructureRepository).deleteByTicker(ticker);
+    verify(weeklyMarketStructureRepository).deleteByTicker(ticker);
     verify(weeklyPriceRepository).deleteByTicker(ticker);
     verify(dailyPriceRepository).deleteByTicker(ticker);
     verify(tickerRepository).save(ticker);

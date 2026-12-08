@@ -2,8 +2,9 @@ package com.alphaflow.engine.structure;
 
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
-import com.alphaflow.engine.structure.enums.SwingType;
+import com.alphaflow.persistence.enums.SwingType;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -108,14 +109,26 @@ public class DowAtrSwingDetector {
           if (extremeHigh.subtract(currentBar.close()).compareTo(reversalThreshold) >= 0) {
             // Downward Close retracement confirmed the tracked peak; transition to downswing leg.
             swings.add(
-                createSwingPoint(bars, atrSeries, extremeHighIndex, extremeHigh, SwingType.HIGH));
+                createSwingPoint(
+                    bars,
+                    atrSeries,
+                    extremeHighIndex,
+                    extremeHigh,
+                    SwingType.HIGH,
+                    currentBar.date()));
             activeWave = SwingType.LOW;
             extremeLow = currentBar.low();
             extremeLowIndex = i;
           } else if (currentBar.close().subtract(extremeLow).compareTo(reversalThreshold) >= 0) {
             // Upward Close rally confirmed the tracked trough; transition to upswing leg.
             swings.add(
-                createSwingPoint(bars, atrSeries, extremeLowIndex, extremeLow, SwingType.LOW));
+                createSwingPoint(
+                    bars,
+                    atrSeries,
+                    extremeLowIndex,
+                    extremeLow,
+                    SwingType.LOW,
+                    currentBar.date()));
             activeWave = SwingType.HIGH;
             extremeHigh = currentBar.high();
             extremeHighIndex = i;
@@ -129,7 +142,13 @@ public class DowAtrSwingDetector {
           if (extremeHigh.subtract(currentBar.close()).compareTo(reversalThreshold) >= 0) {
             // Lock confirmed Swing High and begin tracking the subsequent Swing Low from this bar.
             swings.add(
-                createSwingPoint(bars, atrSeries, extremeHighIndex, extremeHigh, SwingType.HIGH));
+                createSwingPoint(
+                    bars,
+                    atrSeries,
+                    extremeHighIndex,
+                    extremeHigh,
+                    SwingType.HIGH,
+                    currentBar.date()));
             activeWave = SwingType.LOW;
             extremeLow = currentBar.low();
             extremeLowIndex = i;
@@ -143,7 +162,13 @@ public class DowAtrSwingDetector {
           if (currentBar.close().subtract(extremeLow).compareTo(reversalThreshold) >= 0) {
             // Lock confirmed Swing Low and begin tracking the subsequent Swing High from this bar.
             swings.add(
-                createSwingPoint(bars, atrSeries, extremeLowIndex, extremeLow, SwingType.LOW));
+                createSwingPoint(
+                    bars,
+                    atrSeries,
+                    extremeLowIndex,
+                    extremeLow,
+                    SwingType.LOW,
+                    currentBar.date()));
             activeWave = SwingType.HIGH;
             extremeHigh = currentBar.high();
             extremeHighIndex = i;
@@ -163,8 +188,14 @@ public class DowAtrSwingDetector {
       List<BigDecimal> atrSeries,
       int barIndex,
       BigDecimal price,
-      SwingType swingType) {
+      SwingType swingType,
+      LocalDate confirmationDate) {
     return new SwingPoint(
-        barIndex, bars.get(barIndex).date(), price, swingType, atrSeries.get(barIndex));
+        barIndex,
+        bars.get(barIndex).date(),
+        price,
+        swingType,
+        atrSeries.get(barIndex),
+        confirmationDate);
   }
 }

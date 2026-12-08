@@ -3,19 +3,23 @@ package com.alphaflow.engine.calculators;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.dtos.Bucket;
 import com.alphaflow.engine.calculators.enums.LevelType;
+import com.alphaflow.engine.configs.MarketStructureConfig;
 import com.alphaflow.engine.configs.SupportResistanceConfig;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.pipeline.PipelineJob;
-import com.alphaflow.engine.structure.DowAtrSwingDetector;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
-import com.alphaflow.engine.structure.enums.SwingType;
+import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailySupportResistance;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.entities.WeeklyMarketStructure;
 import com.alphaflow.persistence.entities.WeeklySupportResistance;
+import com.alphaflow.persistence.enums.SwingType;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailySupportResistanceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
+import com.alphaflow.persistence.repositories.WeeklyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import com.alphaflow.persistence.repositories.WeeklySupportResistanceRepository;
 import java.math.BigDecimal;
@@ -59,8 +63,9 @@ public class SupportResistanceCalculator implements PipelineJob {
   private final WeeklyPriceRepository weeklyPriceRepository;
   private final DailySupportResistanceRepository dailySupportResistanceRepository;
   private final WeeklySupportResistanceRepository weeklySupportResistanceRepository;
+  private final DailyMarketStructureRepository dailyMarketStructureRepository;
+  private final WeeklyMarketStructureRepository weeklyMarketStructureRepository;
   private final TickerRepository tickerRepository;
-  private final DowAtrSwingDetector dowAtrSwingDetector;
 
   @Autowired @Lazy private SupportResistanceCalculator self;
 
@@ -69,14 +74,16 @@ public class SupportResistanceCalculator implements PipelineJob {
       WeeklyPriceRepository weeklyPriceRepository,
       DailySupportResistanceRepository dailySupportResistanceRepository,
       WeeklySupportResistanceRepository weeklySupportResistanceRepository,
-      TickerRepository tickerRepository,
-      DowAtrSwingDetector dowAtrSwingDetector) {
+      DailyMarketStructureRepository dailyMarketStructureRepository,
+      WeeklyMarketStructureRepository weeklyMarketStructureRepository,
+      TickerRepository tickerRepository) {
     this.dailyPriceRepository = dailyPriceRepository;
     this.weeklyPriceRepository = weeklyPriceRepository;
     this.dailySupportResistanceRepository = dailySupportResistanceRepository;
     this.weeklySupportResistanceRepository = weeklySupportResistanceRepository;
+    this.dailyMarketStructureRepository = dailyMarketStructureRepository;
+    this.weeklyMarketStructureRepository = weeklyMarketStructureRepository;
     this.tickerRepository = tickerRepository;
-    this.dowAtrSwingDetector = dowAtrSwingDetector;
   }
 
   @Override
@@ -160,7 +167,8 @@ public class SupportResistanceCalculator implements PipelineJob {
         weeklySupportResistanceRepository.deleteByTickerAndPriceDate(ticker, priceDate);
       }
 
-      List<Bucket> buckets = computeBuckets(priceBars);
+      List<SwingPoint> swings = loadSwings(ticker, timeframe, priceBars);
+      List<Bucket> buckets = computeBuckets(priceBars, swings);
 
       if (!buckets.isEmpty()) {
         saveSupportResistances(ticker, buckets, timeframe);
@@ -186,37 +194,31 @@ public class SupportResistanceCalculator implements PipelineJob {
   }
 
   /**
-   * Runs the pure in-memory S&amp;R computation pipeline for a chronologically ordered bar series.
+   * Runs the pure in-memory S&amp;R computation pipeline for a chronologically ordered bar series
+   * and persisted confirmed Dow-ATR swing pivots.
    *
-   * <p>Wilder ATR is computed once and reused across all downstream stages: historical per-bar ATR
-   * drives swing reversal detection and lifecycle breach checks, while the latest ATR sizes the
-   * actionable thickness of today's zones.
+   * <p>Wilder ATR is computed once and reused across zone sizing and lifecycle breach checks, while
+   * confirmed swing pivots are supplied from persisted market structures.
    *
    * @param bars chronologically ordered OHLCV bars
+   * @param swings persisted confirmed swing pivots mapped to {@code bars} indices
    * @return surviving non-overlapping S&amp;R zones ordered from highest midpoint to lowest
    */
-  public List<Bucket> computeBuckets(List<PriceBar> bars) {
-    // Stage 1: Compute Wilder ATR once for reuse across swing detection, sizing, and breach checks.
-    List<BigDecimal> atrSeries =
-        IndicatorMath.calculateWilderAtrSeries(bars, SupportResistanceConfig.ATR_PERIOD);
+  public List<Bucket> computeBuckets(List<PriceBar> bars, List<SwingPoint> swings) {
+    if (swings.size() >= SupportResistanceConfig.MIN_TOUCH_COUNT
+        && bars.size() >= MarketStructureConfig.ATR_PERIOD) {
+      // Compute Wilder ATR once for zone sizing and per-bar lifecycle breach checks.
+      List<BigDecimal> atrSeries =
+          IndicatorMath.calculateWilderAtrSeries(bars, MarketStructureConfig.ATR_PERIOD);
 
-    // Stage 2: Extract alternating Close-confirmed Dow Theory swing pivots.
-    List<SwingPoint> swings =
-        dowAtrSwingDetector.detectSwings(
-            bars,
-            atrSeries,
-            SupportResistanceConfig.ATR_PERIOD,
-            SupportResistanceConfig.SWING_ATR_MULTIPLIER);
-
-    if (swings.size() >= SupportResistanceConfig.MIN_TOUCH_COUNT) {
       // Size current-chart zones using latest volatility so all candidates share one uniform ruler.
       BigDecimal latestAtr = atrSeries.getLast();
       BigDecimal zoneWidth = latestAtr.multiply(SupportResistanceConfig.ZONE_ATR_MULTIPLIER);
 
-      // Stage 3: Cluster pivots into candidate bands and replay historical lifecycle rules.
+      // Cluster pivots into candidate bands and replay historical lifecycle rules.
       List<Bucket> candidates = buildCandidateZones(bars, atrSeries, swings, zoneWidth);
 
-      // Stage 4: Keep only the strongest non-overlapping zones.
+      // Keep only the strongest non-overlapping zones.
       List<Bucket> selected = applyNonOverlappingSuppression(candidates);
       log.debug(
           "S&R zone computation completed: {} swings -> {} surviving candidates -> {} final zones "
@@ -229,9 +231,11 @@ public class SupportResistanceCalculator implements PipelineJob {
       return selected;
     } else {
       log.debug(
-          "Insufficient confirmed Dow swings ({} < {}) to form S&R zones.",
+          "Insufficient confirmed Dow swings ({} < {}) or bars ({} < {}) to form S&R zones.",
           swings.size(),
-          SupportResistanceConfig.MIN_TOUCH_COUNT);
+          SupportResistanceConfig.MIN_TOUCH_COUNT,
+          bars.size(),
+          MarketStructureConfig.ATR_PERIOD);
       return List.of();
     }
   }
@@ -491,6 +495,48 @@ public class SupportResistanceCalculator implements PipelineJob {
     } else {
       return activeRole;
     }
+  }
+
+  /** Loads persisted confirmed swings and maps each pivot date to its bar index. */
+  private List<SwingPoint> loadSwings(Ticker ticker, Timeframe timeframe, List<PriceBar> bars) {
+    Map<LocalDate, Integer> barIndexByDate = new HashMap<>(bars.size());
+    for (int i = 0; i < bars.size(); i++) {
+      barIndexByDate.put(bars.get(i).date(), i);
+    }
+
+    List<SwingPoint> swings = new ArrayList<>();
+    if (timeframe == Timeframe.DAILY) {
+      for (DailyMarketStructure structure :
+          dailyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker)) {
+        Integer barIndex = barIndexByDate.get(structure.getPriceDate());
+        if (barIndex != null) {
+          swings.add(
+              new SwingPoint(
+                  barIndex,
+                  structure.getPriceDate(),
+                  structure.getSwingPrice(),
+                  structure.getSwingType(),
+                  structure.getAtrAtSwing(),
+                  structure.getSwingConfirmedDate()));
+        }
+      }
+    } else {
+      for (WeeklyMarketStructure structure :
+          weeklyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker)) {
+        Integer barIndex = barIndexByDate.get(structure.getPriceDate());
+        if (barIndex != null) {
+          swings.add(
+              new SwingPoint(
+                  barIndex,
+                  structure.getPriceDate(),
+                  structure.getSwingPrice(),
+                  structure.getSwingType(),
+                  structure.getAtrAtSwing(),
+                  structure.getSwingConfirmedDate()));
+        }
+      }
+    }
+    return swings;
   }
 
   /** Loads chronologically ordered price bars for the ticker and timeframe. */

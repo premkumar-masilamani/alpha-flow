@@ -4,11 +4,11 @@
 
 The Chart Pattern stage extracts structural market geometry from OHLCV price series using Close-confirmed Dow Theory swing pivots, classifies the prior trend, detects **12 classical multi-pivot chart patterns** (8 reversals and 4 continuations), evaluates breakout/target/invalidation status across subsequent price bars, and persists dated snapshots with rolling retention:
 
-- **Step 5 (`CALCULATE_DAILY_CHART_PATTERN`):** Computes daily chart patterns from `daily_prices` into `daily_chart_patterns` (retaining 30 days of snapshots).
-- **Step 10 (`CALCULATE_WEEKLY_CHART_PATTERN`):** Computes (or refreshes mid-week) weekly chart patterns from `weekly_prices` into `weekly_chart_patterns` (retaining 84 days / 12 weeks of snapshots).
+- **Step 6 (`CALCULATE_DAILY_CHART_PATTERN`):** Computes daily chart patterns from `daily_prices` and persisted swings/trends in `daily_market_structures` into `daily_chart_patterns` (retaining 30 days of snapshots).
+- **Step 12 (`CALCULATE_WEEKLY_CHART_PATTERN`):** Computes (or refreshes mid-week) weekly chart patterns from `weekly_prices` and persisted swings/trends in `weekly_market_structures` into `weekly_chart_patterns` (retaining 84 days / 12 weeks of snapshots).
 
 ### Upstream & Downstream Dependencies
-- **Upstream:** `daily_prices` (Step 1) for `Timeframe.DAILY`; `weekly_prices` (Step 6) for `Timeframe.WEEKLY`.
+- **Upstream:** `daily_prices` (Step 1) and `daily_market_structures` (Step 2) for `Timeframe.DAILY`; `weekly_prices` (Step 7) and `weekly_market_structures` (Step 8) for `Timeframe.WEEKLY`.
 - **Downstream:** Served via `GET /api/tickers/{symbol}/chart-patterns?timeframe={DAILY|WEEKLY}&date={YYYY-MM-DD}&statuses=...&page=0&size=250` (`ChartPatternController` → `ChartPatternService`, defaulting `statuses` to `[IN_PROGRESS, COMPLETED]` and clamping `size` to `[1, 1000]` via `PaginationConstants`).
 
 ---
@@ -19,9 +19,8 @@ The Chart Pattern stage extracts structural market geometry from OHLCV price ser
 | Component | Fully Qualified Class | Role |
 | :--- | :--- | :--- |
 | Calculator (`PipelineJob`) | `com.alphaflow.engine.calculators.ChartPatternCalculator` | `shouldRun`, `execute`, `computeChartPatternsForTicker` (`REQUIRES_NEW` via self-proxy), `detectPatternsFromSwings`, `evaluateStatusAndBreakout` |
-| Swing Pivot Detector | `com.alphaflow.engine.structure.DowAtrSwingDetector` | Zero-lookback, Close-confirmed, strictly alternating `HIGH`/`LOW` swing state machine |
-| Prior Trend Classifier | `com.alphaflow.engine.structure.DowTrendClassifier` | `classifyPriorTrend(swings, patternStartIndex)` over `PRIOR_SWING_WINDOW = 4` preceding swings |
-| Config Constants | `com.alphaflow.engine.configs.ChartPatternConfig` | Pure `static final` tolerances, depth ratios, and retention windows (no `application.properties` keys) |
+| Swings & Prior Trends | `DailyMarketStructureRepository` / `WeeklyMarketStructureRepository` | `findSwingsByTickerOrderByPriceDateAsc(ticker)` reading persisted Dow-ATR swings and point-in-time `DowTrend` produced by `MarketStructureCalculator` |
+| Config Constants | `com.alphaflow.engine.configs.ChartPatternConfig` & `MarketStructureConfig` | Pure `static final` tolerances, depth ratios, and retention windows (no `application.properties` keys) |
 | Enums & Models | `ChartPatternType` (12 values), `ChartPatternStatus` (4 values), `ChartPatternPivot` (JSONB POJO), `SwingPoint`, `SwingType`, `DowTrend` | Pattern types, lifecycle states, and pivot serialization |
 
 ### Configuration Constants (`ChartPatternConfig`)

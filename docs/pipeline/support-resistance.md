@@ -4,13 +4,13 @@
 
 The Support & Resistance (S&R) stage identifies institutional-grade horizontal supply and demand zones for each active ticker across both timeframes:
 
-- **Step 2 (`CALCULATE_DAILY_SUPPORT_RESISTANCE`):** Computes daily S&R zones from `daily_prices` and stores a snapshot keyed by the latest bar's `price_date` in `daily_support_resistances`.
-- **Step 7 (`CALCULATE_WEEKLY_SUPPORT_RESISTANCE`):** Computes weekly S&R zones from `weekly_prices` and stores (or refreshes mid-week) a snapshot in `weekly_support_resistances`.
+- **Step 3 (`CALCULATE_DAILY_SUPPORT_RESISTANCE`):** Computes daily S&R zones from `daily_prices` and persisted confirmed swings in `daily_market_structures`, storing a snapshot keyed by the latest bar's `price_date` in `daily_support_resistances`.
+- **Step 9 (`CALCULATE_WEEKLY_SUPPORT_RESISTANCE`):** Computes weekly S&R zones from `weekly_prices` and persisted confirmed swings in `weekly_market_structures`, storing (or refreshing mid-week) a snapshot in `weekly_support_resistances`.
 
 Unlike naïve fixed-grid binning, AlphaFlow implements a **four-stage Dow-ATR pipeline**: Wilder's ATR-14 volatility scaling, Close-confirmed Dow Theory swing pivot extraction, two-pointer price clustering with chronological lifecycle validation (role flips and false-breakout limits), and strict open-interval greedy non-overlapping suppression.
 
 ### Upstream & Downstream Dependencies
-- **Upstream:** `daily_prices` (Step 1) for `Timeframe.DAILY`; `weekly_prices` (Step 6) for `Timeframe.WEEKLY`.
+- **Upstream:** `daily_prices` (Step 1) and `daily_market_structures` (Step 2) for `Timeframe.DAILY`; `weekly_prices` (Step 7) and `weekly_market_structures` (Step 8) for `Timeframe.WEEKLY`.
 - **Downstream:** Served directly via `GET /api/tickers/{symbol}/support-resistances?timeframe={DAILY|WEEKLY}&date={YYYY-MM-DD}` (`SupportResistanceController` → `SupportResistanceService`).
 
 ---
@@ -21,9 +21,9 @@ Unlike naïve fixed-grid binning, AlphaFlow implements a **four-stage Dow-ATR pi
 | Component | Fully Qualified Class | Key Methods / Role |
 | :--- | :--- | :--- |
 | Calculator (`PipelineJob`) | `com.alphaflow.engine.calculators.SupportResistanceCalculator` | `shouldRun`, `execute`, `computeSupportResistancesForTicker`, `computeBuckets`, `buildCandidateZones`, `evaluateZoneLifecycle`, `resolveLevelType`, `applyNonOverlappingSuppression` |
-| Swing Detector | `com.alphaflow.engine.structure.DowAtrSwingDetector` | `detectSwings(bars, atrSeries, atrPeriod, swingAtrMultiplier)` |
+| Swing Source | `DailyMarketStructureRepository` / `WeeklyMarketStructureRepository` | `findSwingsByTickerOrderByPriceDateAsc(ticker)` reading persisted Dow-ATR swings produced by `MarketStructureCalculator` |
 | ATR Math Utility | `com.alphaflow.engine.indicators.utils.IndicatorMath` | `calculateTrueRange`, `calculateWilderAtrSeries`, `divide`, `publish` |
-| Config Constants | `com.alphaflow.engine.configs.SupportResistanceConfig` | Pure `static final` algorithm thresholds (no `application.properties` overrides) |
+| Config Constants | `com.alphaflow.engine.configs.SupportResistanceConfig` & `MarketStructureConfig` | Pure `static final` algorithm thresholds (no `application.properties` overrides) |
 | Internal Models & Enums | `Bucket`, `LevelType` (`SUPPORT`, `RESISTANCE`), `SwingPoint`, `SwingType` (`HIGH`, `LOW`) | Intermediate zone & pivot structures |
 
 ### Configuration Constants (`SupportResistanceConfig`)

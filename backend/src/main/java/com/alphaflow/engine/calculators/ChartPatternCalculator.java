@@ -5,29 +5,31 @@ import com.alphaflow.engine.calculators.dtos.ChartPatternEvaluation;
 import com.alphaflow.engine.calculators.dtos.ChartPatternMatch;
 import com.alphaflow.engine.configs.ChartPatternConfig;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
-import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.pipeline.PipelineJob;
-import com.alphaflow.engine.structure.DowAtrSwingDetector;
-import com.alphaflow.engine.structure.DowTrendClassifier;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
-import com.alphaflow.engine.structure.enums.DowTrend;
-import com.alphaflow.engine.structure.enums.SwingType;
 import com.alphaflow.persistence.entities.ChartPatternPivot;
 import com.alphaflow.persistence.entities.DailyChartPattern;
+import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.WeeklyChartPattern;
+import com.alphaflow.persistence.entities.WeeklyMarketStructure;
 import com.alphaflow.persistence.enums.ChartPatternStatus;
 import com.alphaflow.persistence.enums.ChartPatternType;
+import com.alphaflow.persistence.enums.DowTrend;
+import com.alphaflow.persistence.enums.SwingType;
 import com.alphaflow.persistence.repositories.DailyChartPatternRepository;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyChartPatternRepository;
+import com.alphaflow.persistence.repositories.WeeklyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
@@ -53,9 +55,9 @@ public class ChartPatternCalculator implements PipelineJob {
   private final WeeklyPriceRepository weeklyPriceRepository;
   private final DailyChartPatternRepository dailyChartPatternRepository;
   private final WeeklyChartPatternRepository weeklyChartPatternRepository;
+  private final DailyMarketStructureRepository dailyMarketStructureRepository;
+  private final WeeklyMarketStructureRepository weeklyMarketStructureRepository;
   private final TickerRepository tickerRepository;
-  private final DowAtrSwingDetector dowAtrSwingDetector;
-  private final DowTrendClassifier dowTrendClassifier;
 
   @Autowired @Lazy private ChartPatternCalculator selfProxy;
 
@@ -64,16 +66,16 @@ public class ChartPatternCalculator implements PipelineJob {
       WeeklyPriceRepository weeklyPriceRepository,
       DailyChartPatternRepository dailyChartPatternRepository,
       WeeklyChartPatternRepository weeklyChartPatternRepository,
-      TickerRepository tickerRepository,
-      DowAtrSwingDetector dowAtrSwingDetector,
-      DowTrendClassifier dowTrendClassifier) {
+      DailyMarketStructureRepository dailyMarketStructureRepository,
+      WeeklyMarketStructureRepository weeklyMarketStructureRepository,
+      TickerRepository tickerRepository) {
     this.dailyPriceRepository = dailyPriceRepository;
     this.weeklyPriceRepository = weeklyPriceRepository;
     this.dailyChartPatternRepository = dailyChartPatternRepository;
     this.weeklyChartPatternRepository = weeklyChartPatternRepository;
+    this.dailyMarketStructureRepository = dailyMarketStructureRepository;
+    this.weeklyMarketStructureRepository = weeklyMarketStructureRepository;
     this.tickerRepository = tickerRepository;
-    this.dowAtrSwingDetector = dowAtrSwingDetector;
-    this.dowTrendClassifier = dowTrendClassifier;
   }
 
   @Override
@@ -109,8 +111,7 @@ public class ChartPatternCalculator implements PipelineJob {
     }
 
     log.info("Computing {} classical chart patterns...", timeframe);
-    log.info(
-        "Found {} tickers to process for {} chart patterns.", targetTickers.size(), timeframe);
+    log.info("Found {} tickers to process for {} chart patterns.", targetTickers.size(), timeframe);
 
     ChartPatternCalculator proxy = (selfProxy != null) ? selfProxy : this;
 
@@ -150,7 +151,11 @@ public class ChartPatternCalculator implements PipelineJob {
         weeklyChartPatternRepository.deleteByTickerAndPriceDate(ticker, priceDate);
       }
 
-      List<ChartPatternMatch> matches = detectAllPatterns(bars);
+      List<SwingPoint> swings = new ArrayList<>();
+      Map<LocalDate, DowTrend> trendsByDate = new HashMap<>();
+      loadMarketStructureSwings(ticker, timeframe, bars, swings, trendsByDate);
+
+      List<ChartPatternMatch> matches = detectPatternsFromSwings(bars, swings, trendsByDate);
       if (!matches.isEmpty()) {
         savePatterns(ticker, priceDate, timeframe, matches);
         log.info(
@@ -250,29 +255,59 @@ public class ChartPatternCalculator implements PipelineJob {
     }
   }
 
-  public List<ChartPatternMatch> detectAllPatterns(List<PriceBar> priceBars) {
-    if (priceBars.size() >= ChartPatternConfig.MIN_BARS) {
-      List<BigDecimal> atrSeries =
-          IndicatorMath.calculateWilderAtrSeries(priceBars, ChartPatternConfig.ATR_PERIOD);
-      List<SwingPoint> swings =
-          dowAtrSwingDetector.detectSwings(
-              priceBars,
-              atrSeries,
-              ChartPatternConfig.ATR_PERIOD,
-              ChartPatternConfig.SWING_ATR_MULTIPLIER);
-      return detectPatternsFromSwings(priceBars, swings);
+  private void loadMarketStructureSwings(
+      Ticker ticker,
+      Timeframe timeframe,
+      List<PriceBar> bars,
+      List<SwingPoint> swings,
+      Map<LocalDate, DowTrend> trendsByDate) {
+    Map<LocalDate, Integer> barIndexByDate = new HashMap<>(bars.size());
+    for (int i = 0; i < bars.size(); i++) {
+      barIndexByDate.put(bars.get(i).date(), i);
+    }
+
+    if (timeframe == Timeframe.DAILY) {
+      for (DailyMarketStructure structure :
+          dailyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker)) {
+        Integer barIndex = barIndexByDate.get(structure.getPriceDate());
+        if (barIndex != null) {
+          swings.add(
+              new SwingPoint(
+                  barIndex,
+                  structure.getPriceDate(),
+                  structure.getSwingPrice(),
+                  structure.getSwingType(),
+                  structure.getAtrAtSwing(),
+                  structure.getSwingConfirmedDate()));
+          trendsByDate.put(structure.getPriceDate(), structure.getTrend());
+        }
+      }
     } else {
-      return List.of();
+      for (WeeklyMarketStructure structure :
+          weeklyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker)) {
+        Integer barIndex = barIndexByDate.get(structure.getPriceDate());
+        if (barIndex != null) {
+          swings.add(
+              new SwingPoint(
+                  barIndex,
+                  structure.getPriceDate(),
+                  structure.getSwingPrice(),
+                  structure.getSwingType(),
+                  structure.getAtrAtSwing(),
+                  structure.getSwingConfirmedDate()));
+          trendsByDate.put(structure.getPriceDate(), structure.getTrend());
+        }
+      }
     }
   }
 
   public List<ChartPatternMatch> detectPatternsFromSwings(
-      List<PriceBar> priceBars, List<SwingPoint> swings) {
+      List<PriceBar> priceBars, List<SwingPoint> swings, Map<LocalDate, DowTrend> trendsByDate) {
     if (swings.size() >= MIN_PIVOTS_FOR_PATTERNS) {
       List<ChartPatternMatch> matches = new ArrayList<>();
-      detectDoubleFormations(priceBars, swings, matches);
-      detectTripleFormations(priceBars, swings, matches);
-      detectHeadAndShoulders(priceBars, swings, matches);
+      detectDoubleFormations(priceBars, swings, trendsByDate, matches);
+      detectTripleFormations(priceBars, swings, trendsByDate, matches);
+      detectHeadAndShoulders(priceBars, swings, trendsByDate, matches);
       detectTriangles(priceBars, swings, matches);
       detectWedges(priceBars, swings, matches);
       detectCupAndHandle(priceBars, swings, matches);
@@ -283,12 +318,15 @@ public class ChartPatternCalculator implements PipelineJob {
   }
 
   private void detectDoubleFormations(
-      List<PriceBar> priceBars, List<SwingPoint> swings, List<ChartPatternMatch> matches) {
+      List<PriceBar> priceBars,
+      List<SwingPoint> swings,
+      Map<LocalDate, DowTrend> trendsByDate,
+      List<ChartPatternMatch> matches) {
     for (int i = 0; i <= swings.size() - 3; i++) {
       SwingPoint pivot1 = swings.get(i);
       SwingPoint pivot2 = swings.get(i + 1);
       SwingPoint pivot3 = swings.get(i + 2);
-      DowTrend priorTrend = dowTrendClassifier.classifyPriorTrend(swings, i);
+      DowTrend priorTrend = trendsByDate.getOrDefault(pivot1.date(), DowTrend.SIDEWAYS);
 
       if (pivot1.type() == SwingType.HIGH) {
         if (priorTrend == DowTrend.UPTREND) {
@@ -360,14 +398,17 @@ public class ChartPatternCalculator implements PipelineJob {
   }
 
   private void detectTripleFormations(
-      List<PriceBar> priceBars, List<SwingPoint> swings, List<ChartPatternMatch> matches) {
+      List<PriceBar> priceBars,
+      List<SwingPoint> swings,
+      Map<LocalDate, DowTrend> trendsByDate,
+      List<ChartPatternMatch> matches) {
     for (int i = 0; i <= swings.size() - 5; i++) {
       SwingPoint pivot1 = swings.get(i);
       SwingPoint pivot2 = swings.get(i + 1);
       SwingPoint pivot3 = swings.get(i + 2);
       SwingPoint pivot4 = swings.get(i + 3);
       SwingPoint pivot5 = swings.get(i + 4);
-      DowTrend priorTrend = dowTrendClassifier.classifyPriorTrend(swings, i);
+      DowTrend priorTrend = trendsByDate.getOrDefault(pivot1.date(), DowTrend.SIDEWAYS);
 
       if (pivot1.type() == SwingType.HIGH) {
         if (priorTrend == DowTrend.UPTREND) {
@@ -447,14 +488,17 @@ public class ChartPatternCalculator implements PipelineJob {
   }
 
   private void detectHeadAndShoulders(
-      List<PriceBar> priceBars, List<SwingPoint> swings, List<ChartPatternMatch> matches) {
+      List<PriceBar> priceBars,
+      List<SwingPoint> swings,
+      Map<LocalDate, DowTrend> trendsByDate,
+      List<ChartPatternMatch> matches) {
     for (int i = 0; i <= swings.size() - 5; i++) {
       SwingPoint pivot1 = swings.get(i);
       SwingPoint pivot2 = swings.get(i + 1);
       SwingPoint pivot3 = swings.get(i + 2);
       SwingPoint pivot4 = swings.get(i + 3);
       SwingPoint pivot5 = swings.get(i + 4);
-      DowTrend priorTrend = dowTrendClassifier.classifyPriorTrend(swings, i);
+      DowTrend priorTrend = trendsByDate.getOrDefault(pivot1.date(), DowTrend.SIDEWAYS);
 
       if (pivot1.type() == SwingType.HIGH) {
         if (priorTrend == DowTrend.UPTREND) {

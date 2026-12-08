@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
-import com.alphaflow.engine.structure.enums.SwingType;
+import com.alphaflow.persistence.enums.SwingType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -105,15 +105,18 @@ class DowAtrSwingDetectorTest {
     assertEquals(SwingType.HIGH, swings.get(0).type());
     assertEquals(3, swings.get(0).barIndex());
     assertEquals(EPOCH.plusDays(3), swings.get(0).date());
+    assertEquals(EPOCH.plusDays(6), swings.get(0).confirmationDate());
     assertEquals(0, new BigDecimal("112").compareTo(swings.get(0).price()));
     assertNotNull(swings.get(0).atrAtSwing());
 
     assertEquals(SwingType.LOW, swings.get(1).type());
     assertEquals(7, swings.get(1).barIndex());
+    assertEquals(EPOCH.plusDays(10), swings.get(1).confirmationDate());
     assertEquals(0, new BigDecimal("78").compareTo(swings.get(1).price()));
 
     assertEquals(SwingType.HIGH, swings.get(2).type());
     assertEquals(12, swings.get(2).barIndex());
+    assertEquals(EPOCH.plusDays(15), swings.get(2).confirmationDate());
     assertEquals(0, new BigDecimal("122").compareTo(swings.get(2).price()));
   }
 
@@ -137,6 +140,7 @@ class DowAtrSwingDetectorTest {
     assertEquals(1, swings.size());
     assertEquals(SwingType.LOW, swings.getFirst().type());
     assertEquals(3, swings.getFirst().barIndex());
+    assertEquals(EPOCH.plusDays(6), swings.getFirst().confirmationDate());
     assertEquals(0, new BigDecimal("88").compareTo(swings.getFirst().price()));
   }
 

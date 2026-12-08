@@ -13,17 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class ChartPatternConfig {
 
-  /** Wilder smoothing period used to compute the rolling Average True Range (ATR) series. */
-  public static final int ATR_PERIOD = 14;
-
-  /** Minimum number of price bars required to compute Wilder ATR and detect structural swings. */
+  /** Minimum number of price bars required to evaluate persisted swings and chart patterns. */
   public static final int MIN_BARS = 15;
-
-  /**
-   * Rolling ATR multiplier applied to Close-based retracements to confirm a Dow Theory wave
-   * reversal.
-   */
-  public static final BigDecimal SWING_ATR_MULTIPLIER = new BigDecimal("2.0");
 
   /** Precision context used for intermediate chart pattern ratio and target calculations. */
   public static final MathContext MATH_CONTEXT = new MathContext(18, RoundingMode.HALF_UP);
