@@ -381,7 +381,7 @@ export type TradeConviction = 'HIGH' | 'CAUTIOUS';
 
 export interface TradeRuleVerdict {
     ruleName: string;
-    action: TradeAction;
+    action: TradeAction | null;
     condition: string | null;
     values?: Record<string, number>;
 }

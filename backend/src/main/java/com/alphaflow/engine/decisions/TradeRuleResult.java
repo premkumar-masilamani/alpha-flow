@@ -29,6 +29,10 @@ public record TradeRuleResult(
     return new TradeRuleResult(ruleName, TradeAction.HOLD, null, values, true);
   }
 
+  public static TradeRuleResult notApplicable(String ruleName, Map<String, BigDecimal> values) {
+    return new TradeRuleResult(ruleName, null, null, values, true);
+  }
+
   public static TradeRuleResult insufficient(String ruleName) {
     return new TradeRuleResult(ruleName, TradeAction.HOLD, null, Map.of(), false);
   }

@@ -148,23 +148,6 @@ const Sidebar: React.FC<SidebarProps> = ({ tickers, selectedTicker, onSelectTick
                                                 <AlertTriangle size={13} />
                                             </span>
                                         )}
-                                        {decision && decision !== 'HOLD' && ticker.tradeConviction && (
-                                            <span
-                                                data-testid={`sidebar-conviction-${ticker.symbol}`}
-                                                title={
-                                                    ticker.tradeConviction === 'HIGH'
-                                                        ? 'High conviction (2% risk)'
-                                                        : 'Cautious — light volume (1% risk)'
-                                                }
-                                                className={`text-[10px] font-mono font-bold px-1 py-0.2 rounded border ${
-                                                    ticker.tradeConviction === 'HIGH'
-                                                        ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-300'
-                                                        : 'border-amber-500/50 bg-amber-950/60 text-amber-300'
-                                                }`}
-                                            >
-                                                {ticker.tradeConviction === 'HIGH' ? '2%' : '1%'}
-                                            </span>
-                                        )}
                                         {decision && (
                                             <span
                                                 data-testid={`sidebar-decision-dot-${ticker.symbol}`}

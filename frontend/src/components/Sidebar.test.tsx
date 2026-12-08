@@ -157,8 +157,8 @@ describe('Sidebar Component', () => {
             .getAllByRole('button')
             .filter((btn) => !btn.textContent?.includes('US - STOCK'));
         expect(tickerButtons.map((btn) => btn.textContent)).toEqual([
-            'NVDA2%NVIDIA Corp',
-            'AAPL1%Apple Inc.',
+            'NVDANVIDIA Corp',
+            'AAPLApple Inc.',
             'MSFTMicrosoft Corp',
             'TSLATesla Inc.',
         ]);

@@ -82,6 +82,16 @@ class TradeDecisionEvaluatorTest {
     assertTrue(cautiousEval.isPresent());
     assertEquals(TradeAction.BUY, cautiousEval.get().decision());
     assertEquals(TradeConviction.CAUTIOUS, cautiousEval.get().conviction());
+
+    // Not-applicable volume (e.g. index with zero volume) -> conviction is null (not applicable)
+    TradeRule naVolume =
+        stubRule(TradeRuleCategory.CONFIRMATION, TradeRuleResult.notApplicable("VOL", Map.of()));
+    TradeDecisionEvaluator naEvaluator =
+        new TradeDecisionEvaluator(List.of(firstSignal, secondSignal, naVolume));
+    Optional<TradeDecisionEvaluation> naEval = naEvaluator.evaluate(EMPTY_CONTEXT);
+    assertTrue(naEval.isPresent());
+    assertEquals(TradeAction.BUY, naEval.get().decision());
+    assertNull(naEval.get().conviction());
   }
 
   @Test

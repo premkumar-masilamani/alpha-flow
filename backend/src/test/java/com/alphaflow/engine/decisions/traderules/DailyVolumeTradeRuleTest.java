@@ -87,6 +87,16 @@ class DailyVolumeTradeRuleTest {
   }
 
   @Test
+  void testZeroVolumeReturnsNotApplicableWithNullAction() {
+    TradeRuleResult zeroVol =
+        rule.evaluate(
+            contextWith(List.of(candle("100", "105", "0")), List.of(smaBar("316700"))));
+    assertTrue(zeroVol.sufficientData());
+    assertNull(zeroVol.action());
+    assertNull(zeroVol.condition());
+  }
+
+  @Test
   void testInsufficientBarsOrNullFieldsReturnInsufficient() {
     DailyCandleSnapshot validCandle = candle("100", "105", "2000000");
     List<DailyCandleSnapshot> oneCandle = List.of(validCandle);

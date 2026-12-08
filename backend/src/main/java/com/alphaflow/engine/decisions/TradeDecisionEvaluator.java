@@ -76,9 +76,15 @@ public class TradeDecisionEvaluator {
     if (decision == TradeAction.HOLD) {
       return null;
     } else {
-      boolean confirmed =
-          confirmationResults.stream().allMatch(result -> result.action() == decision);
-      return confirmed ? TradeConviction.HIGH : TradeConviction.CAUTIOUS;
+      List<TradeRuleResult> applicableConfirmations =
+          confirmationResults.stream().filter(result -> result.action() != null).toList();
+      if (applicableConfirmations.isEmpty()) {
+        return null;
+      } else {
+        boolean confirmed =
+            applicableConfirmations.stream().allMatch(result -> result.action() == decision);
+        return confirmed ? TradeConviction.HIGH : TradeConviction.CAUTIOUS;
+      }
     }
   }
 }

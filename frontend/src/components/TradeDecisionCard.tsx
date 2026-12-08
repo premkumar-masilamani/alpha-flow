@@ -309,9 +309,13 @@ const RulesTableBlock: React.FC<RulesTableBlockProps> = ({
                             </td>
                             <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <span
-                                    className={`inline-block px-2.5 py-1 rounded border font-bold font-mono text-[11px] ${ROW_DECISION_BADGE_STYLES[rule.action]}`}
+                                    className={`inline-block px-2.5 py-1 rounded border font-bold font-mono text-[11px] ${
+                                        rule.action
+                                            ? ROW_DECISION_BADGE_STYLES[rule.action]
+                                            : 'bg-slate-800/70 border-slate-700 text-slate-400'
+                                    }`}
                                 >
-                                    {rule.action}
+                                    {rule.action ?? 'N/A'}
                                 </span>
                             </td>
                         </tr>

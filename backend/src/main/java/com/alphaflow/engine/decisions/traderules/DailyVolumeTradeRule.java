@@ -67,7 +67,9 @@ public class DailyVolumeTradeRule implements TradeRule {
             TradeRuleValueKey.VOLUME.getValue(), currentVolume,
             TradeRuleValueKey.VOLUME_SMA.getValue(), currentSma);
 
-    if (currentVolume.compareTo(currentSma) > 0) {
+    if (currentVolume.signum() <= 0) {
+      return TradeRuleResult.notApplicable(RULE_NAME, values);
+    } else if (currentVolume.compareTo(currentSma) > 0) {
       int candleDirection = close.compareTo(open);
       if (candleDirection > 0) {
         return TradeRuleResult.signal(

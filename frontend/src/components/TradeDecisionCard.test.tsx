@@ -19,7 +19,7 @@ describe('TradeDecisionBadge Component', () => {
         expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByTestId('trade-decision-btn-sell')).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByTestId('trade-decision-btn-hold')).toHaveAttribute('aria-pressed', 'false');
-        expect(screen.getByTestId('trade-decision-conviction')).toHaveTextContent('2% Risk');
+        expect(screen.queryByTestId('trade-decision-conviction')).not.toBeInTheDocument();
 
         rerender(
             <TradeDecisionBadge
@@ -31,7 +31,7 @@ describe('TradeDecisionBadge Component', () => {
                 }}
             />
         );
-        expect(screen.getByTestId('trade-decision-conviction')).toHaveTextContent('1% Risk · Cautious');
+        expect(screen.getByTestId('trade-decision-conviction')).toHaveTextContent('Cautious');
     });
 
     it('renders loading, empty, and error states gracefully', () => {
