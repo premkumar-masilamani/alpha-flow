@@ -11,7 +11,9 @@ The engine supports **6 indicator types** (`SMA`, `EMA`, `RSI`, `MACD`, `STOCHAS
 
 ### Upstream & Downstream Dependencies
 - **Upstream:** `daily_prices` (Step 1), `weekly_prices` (Step 6), and `indicator_definitions` metadata table.
-- **Downstream:** Served via `GET /api/indicator-definitions` and `GET /api/tickers/{symbol}/indicators?timeframe={DAILY|WEEKLY}&page=0&size=250` (`IndicatorController` → `IndicatorService`). Note that `state JSONB` is strictly internal and is never exposed in REST DTOs (`IndicatorPointDto` exposes only `date` and `values`).
+- **Downstream:**
+  - Step 11 (`TradeDecisionCalculator`), which reads `daily_indicators` (`STOCHASTIC`, `RSI`, `EMA`, `SMA(VOLUME)`), `weekly_indicators` (`MACD`), and oscillator band parameters from `IndicatorDefinitions`.
+  - REST endpoints `GET /api/indicator-definitions` and `GET /api/tickers/{symbol}/indicators?timeframe={DAILY|WEEKLY}&page=0&size=250` (`IndicatorController` → `IndicatorService`, size clamped `[1, 1000]` via `PaginationConstants`). Note that `state JSONB` is strictly internal and is never exposed in REST DTOs (`IndicatorPointDto` exposes only `date` and `values`).
 
 ---
 
@@ -35,8 +37,8 @@ The engine supports **6 indicator types** (`SMA`, `EMA`, `RSI`, `MACD`, `STOCHAS
 | `DailyIndicator` | `daily_indicators` | `daily_indicator_id` (`SEQUENCE`, `daily_indicators_seq` inc 50) | `ticker_id`, `indicator_definition_id`, `price_date`, `values JSONB NOT NULL`, `state JSONB` (nullable); `uk_daily_indicators (ticker_id, indicator_definition_id, price_date)` |
 | `WeeklyIndicator` | `weekly_indicators` | `weekly_indicator_id` (`SEQUENCE`, `weekly_indicators_seq` inc 50) | Same schema + `uk_weekly_indicators (ticker_id, indicator_definition_id, price_date)` |
 
-- **Enums:** `IndicatorType` (`SMA`, `EMA`, `RSI`, `MACD`, `STOCHASTIC`, `BB`), `PriceSource` (`CLOSE`, `VOLUME`), `IndicatorParamKey` (`period`, `fast`, `slow`, `signal`, `k`, `kSmooth`, `dSmooth`, `stdDev`), `IndicatorValueKey` (`value`, `macd`, `signal`, `histogram`, `k`, `d`, `upper`, `middle`, `lower`, `bandwidth`), `IndicatorStateKey` (`ema`, `fastEma`, `slowEma`, `signalEma`, `avgGain`, `avgLoss`, `priceClose`).
-- **Seeded Definitions (`database/data/seed_data.sql`):** `EMA(CLOSE, 5)`, `EMA(CLOSE, 13)`, `EMA(CLOSE, 26)`, `RSI(CLOSE, 14)`, `STOCHASTIC(CLOSE, k=14, kSmooth=3, dSmooth=3)`, `SMA(VOLUME, 20)`, `MACD(CLOSE, fast=12, slow=26, signal=9)`, `BB(CLOSE, period=20, stdDev=2)`.
+- **Enums:** `IndicatorType` (`SMA`, `EMA`, `RSI`, `MACD`, `STOCHASTIC`, `BB`), `PriceSource` (`CLOSE`, `VOLUME`), `IndicatorParamKey` (`period`, `fast`, `slow`, `signal`, `k`, `kSmooth`, `dSmooth`, `stdDev`, `upperBand`, `lowerBand`), `IndicatorValueKey` (`value`, `macd`, `signal`, `histogram`, `k`, `d`, `upper`, `middle`, `lower`, `bandwidth`), `IndicatorStateKey` (`ema`, `fastEma`, `slowEma`, `signalEma`, `avgGain`, `avgLoss`, `priceClose`).
+- **Seeded Definitions (`database/data/seed_data.sql`):** `EMA(CLOSE, period=5)`, `EMA(CLOSE, period=13)`, `EMA(CLOSE, period=26)`, `RSI(CLOSE, period=14, upperBand=70, lowerBand=30)`, `STOCHASTIC(CLOSE, k=14, kSmooth=3, dSmooth=3, upperBand=80, lowerBand=20)`, `SMA(VOLUME, period=20)`, `MACD(CLOSE, fast=12, slow=26, signal=9)`, `BB(CLOSE, period=20, stdDev=2)`.
 
 ---
 

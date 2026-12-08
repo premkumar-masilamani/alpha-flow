@@ -2,10 +2,11 @@
 
 ## 1. Purpose & Role in Pipeline
 
-The AlphaFlow technical analysis backend runs a deterministic, 10-step Spring Batch pipeline (`dailyPipelineJob`) that transforms raw end-of-day OHLCV market quotes into daily and weekly analytical datasets:
+The AlphaFlow technical analysis backend runs a deterministic, 11-step Spring Batch pipeline (`dailyPipelineJob`) that transforms raw end-of-day OHLCV market quotes into daily analytics, weekly analytics, and daily trade decisions:
 
 - **Phase 1 — Daily Analysis (Steps 1–5):** Ingests end-of-day bars from Yahoo Finance into `daily_prices`, then computes Daily Support & Resistance zones, Daily Candlestick Patterns, Daily Technical Indicators, and Daily Chart Patterns.
 - **Phase 2 — Weekly Analysis (Steps 6–10):** Aggregates daily bars into Monday-keyed weekly candles in `weekly_prices`, then computes Weekly Support & Resistance zones, Weekly Candlestick Patterns, Weekly Technical Indicators, and Weekly Chart Patterns.
+- **Phase 3 — Decision Synthesis (Step 11):** Synthesizes Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA alignment, and Daily Volume confirmation into immutable daily `BUY` / `SELL` / `HOLD` verdicts and conviction levels in `daily_trade_decisions`.
 
 ### Pipeline Stage Index
 
@@ -21,9 +22,10 @@ The AlphaFlow technical analysis backend runs a deterministic, 10-step Spring Ba
 | 8 | `CALCULATE_WEEKLY_CANDLESTICK_PATTERN` | `CandlestickPatternCalculator` | `WEEKLY` | [Candlestick Patterns](./candlestick-patterns.md) |
 | 9 | `CALCULATE_WEEKLY_INDICATOR` | `IndicatorCalculator` | `WEEKLY` | [Technical Indicators](./indicators.md) |
 | 10 | `CALCULATE_WEEKLY_CHART_PATTERN` | `ChartPatternCalculator` | `WEEKLY` | [Chart Patterns](./chart-patterns.md) |
+| 11 | `CALCULATE_TRADE_DECISION` | `TradeDecisionCalculator` | `null` (Multi-TF → Daily) | [Trade Decisions](./trade-decisions.md) |
 
 ### Downstream Consumers
-All persisted analytics tables are served read-only by the `com.alphaflow.api` REST layer (`PriceController`, `SupportResistanceController`, `CandlestickPatternController`, `IndicatorController`, `ChartPatternController`).
+All persisted analytics tables are served read-only by the `com.alphaflow.api` REST layer (`PriceController`, `SupportResistanceController`, `CandlestickPatternController`, `IndicatorController`, `ChartPatternController`, `TradeDecisionController`, `TickerController`, and `TickerResetController`).
 
 ---
 
@@ -63,6 +65,7 @@ All persisted analytics tables are served read-only by the `com.alphaflow.api` R
   - `daily_candlestick_patterns`, `weekly_candlestick_patterns`
   - `daily_indicators`, `weekly_indicators`
   - `daily_chart_patterns`, `weekly_chart_patterns`
+  - `daily_trade_decisions`
 
 ---
 
@@ -78,10 +81,10 @@ $$
 Each accepted run constructs a distinct `JobInstance` using `runTimestamp = System.currentTimeMillis()` in `JobParametersBuilder`. The `running` flag is always released in a `finally` block.
 
 ### 3.2 Fail-Safe Step Chaining
-`PipelineConfig.buildJob(...)` orders steps deterministically using a `TreeMap<Integer, Step>` keyed `1..10` and chains every transition unconditionally:
+`PipelineConfig.buildJob(...)` orders steps deterministically using a `TreeMap<Integer, Step>` keyed `1..11` and chains every transition unconditionally:
 
 ```text
-flow(step_1).on("*").to(step_2).on("*").to(step_3)...on("*").to(step_10).end().build()
+flow(step_1).on("*").to(step_2).on("*").to(step_3)...on("*").to(step_11).end().build()
 ```
 
 Because `.on("*")` matches any `ExitStatus` (including `FAILED`), an unhandled exception inside any tasklet logs the error and marks that step `FAILED`, while all downstream steps continue to execute.
@@ -97,7 +100,7 @@ Before calling `job.execute(timeframe)`, every tasklet executes `job.shouldRun(t
   $$\text{isInProgress} = (\text{dow}(\text{today}) \notin \{\text{SAT}, \text{SUN}\}) \land (d_{\text{weekMonday}} = \text{monday}(\text{today}))$$
 
 ### 3.4 Per-Ticker Transactional Isolation (`REQUIRES_NEW`)
-All five analytical calculators (`WeeklyPriceCalculator`, `SupportResistanceCalculator`, `CandlestickPatternCalculator`, `IndicatorCalculator`, `ChartPatternCalculator`) run under `ResourcelessTransactionManager` at the batch step level and isolate each ticker's database work using a `@Lazy` Spring AOP self-proxy:
+All six analytical calculators (`WeeklyPriceCalculator`, `SupportResistanceCalculator`, `CandlestickPatternCalculator`, `IndicatorCalculator`, `ChartPatternCalculator`, `TradeDecisionCalculator`) run under `ResourcelessTransactionManager` at the batch step level and isolate each ticker's database work using a `@Lazy` Spring AOP self-proxy:
 
 ```java
 Calculator proxy = (self != null) ? self : this;
@@ -110,7 +113,7 @@ Each call is wrapped in `try / catch (Exception)` so a fault on one ticker rolls
 
 ## 4. Code-Derived Mermaid Flowchart
 
-### 4.1 Scheduler, Concurrency Guard & 10-Step Fail-Safe Batch Flow
+### 4.1 Scheduler, Concurrency Guard & 11-Step Fail-Safe Batch Flow
 
 ```mermaid
 flowchart TD
@@ -146,9 +149,14 @@ flowchart TD
         S9 -->|"on('*')"| S10
     end
 
+    subgraph DecisionPhase["Phase 3: Decision Synthesis (Step 11)"]
+        S11["Step 11: CALCULATE_TRADE_DECISION (TradeDecisionCalculator)"]
+    end
+
     Launch --> S1
     S5 -->|"on('*')"| S6
-    S10 --> Finally["finally: running.set(false) and log elapsed duration"]
+    S10 -->|"on('*')"| S11
+    S11 --> Finally["finally: running.set(false) and log elapsed duration"]
 ```
 
 ### 4.2 Standard Tasklet Execution & Per-Ticker Isolation Flow

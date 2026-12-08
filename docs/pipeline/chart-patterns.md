@@ -9,7 +9,7 @@ The Chart Pattern stage extracts structural market geometry from OHLCV price ser
 
 ### Upstream & Downstream Dependencies
 - **Upstream:** `daily_prices` (Step 1) for `Timeframe.DAILY`; `weekly_prices` (Step 6) for `Timeframe.WEEKLY`.
-- **Downstream:** Served via `GET /api/tickers/{symbol}/chart-patterns?timeframe={DAILY|WEEKLY}&date={YYYY-MM-DD}&statuses=...&page=0&size=20` (`ChartPatternController` → `ChartPatternService`, defaulting `statuses` to `[IN_PROGRESS, COMPLETED]`).
+- **Downstream:** Served via `GET /api/tickers/{symbol}/chart-patterns?timeframe={DAILY|WEEKLY}&date={YYYY-MM-DD}&statuses=...&page=0&size=250` (`ChartPatternController` → `ChartPatternService`, defaulting `statuses` to `[IN_PROGRESS, COMPLETED]` and clamping `size` to `[1, 1000]` via `PaginationConstants`).
 
 ---
 

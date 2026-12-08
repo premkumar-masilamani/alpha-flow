@@ -9,7 +9,7 @@ The Candlestick Pattern stage scans historical OHLC price bars across a 5-bar sl
 
 ### Upstream & Downstream Dependencies
 - **Upstream:** `daily_prices` (Step 1) for `Timeframe.DAILY`; `weekly_prices` (Step 6) for `Timeframe.WEEKLY`.
-- **Downstream:** Served via `GET /api/tickers/{symbol}/candlestick-patterns?timeframe={DAILY|WEEKLY}&page=0&size=20` (max `size = 250`) through `CandlestickPatternController` → `CandlestickPatternService`.
+- **Downstream:** Served via `GET /api/tickers/{symbol}/candlestick-patterns?timeframe={DAILY|WEEKLY}&page=0&size=250` (clamped `[1, 1000]` via `PaginationConstants`) through `CandlestickPatternController` → `CandlestickPatternService`.
 
 ---
 

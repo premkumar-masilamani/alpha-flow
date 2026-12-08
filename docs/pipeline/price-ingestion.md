@@ -9,7 +9,7 @@ This stage forms the data foundation of AlphaFlow across two pipeline steps:
 
 ### Upstream & Downstream Dependencies
 - **Upstream:** Active ticker metadata in `tickers` (`is_active = true`).
-- **Downstream (from `daily_prices`):** Steps 2–5 (Daily S&R, Candlestick Patterns, Indicators, Chart Patterns), Step 6 (`WeeklyPriceCalculator`), and REST endpoints `GET /api/tickers/{symbol}/data?timeframe=daily`, `GET /api/tickers/{symbol}/indicators`, and `GET /api/tickers/{symbol}/candlestick-patterns`.
+- **Downstream (from `daily_prices`):** Steps 2–5 (Daily S&R, Candlestick Patterns, Indicators, Chart Patterns), Step 6 (`WeeklyPriceCalculator`), Step 11 (`TradeDecisionCalculator` via `DailyCandleSnapshot`), and REST endpoints `GET /api/tickers/{symbol}/prices?timeframe=daily`, `GET /api/tickers/{symbol}/indicators`, and `GET /api/tickers/{symbol}/candlestick-patterns`.
 - **Downstream (from `weekly_prices`):** Steps 7–10 (Weekly S&R, Candlestick Patterns, Indicators, Chart Patterns) and REST endpoints with `?timeframe=weekly`.
 
 ---
@@ -24,7 +24,7 @@ This stage forms the data foundation of AlphaFlow across two pipeline steps:
 | JSON Parser | `com.alphaflow.engine.downloaders.yahoofinance.YahooResponseParser` | `parse(String, Ticker)` |
 | Weekly Aggregator | `com.alphaflow.engine.calculators.WeeklyPriceCalculator` | `shouldRun`, `execute`, `processTicker`, `computeWeeklyBars`, `saveWeeklyBars` |
 | Market Gating | `com.alphaflow.engine.calculators.PipelineGating` | `getLatestExpectedTradingDate`, `requiresWeeklyPriceUpdate`, `isInProgressTradingWeek` |
-| Stale Reset Service | `com.alphaflow.api.services.TickerDataResetService` | `resetTickerData(String symbol)` (`DELETE /api/tickers/{symbol}/data`) |
+| Stale Reset Controller & Service | `TickerResetController` / `TickerDataResetService` | `DELETE /api/tickers/{symbol}/data` → `resetTickerData(String symbol)` (purges `daily_trade_decisions` + all analytics & prices) |
 
 ### Configuration Constants
 - **`com.alphaflow.engine.configs.YahooFinanceConfig`:**
@@ -183,4 +183,4 @@ flowchart TD
 - **Monday Holiday Weeks:** If Monday is a market holiday and the first trading day of the week is Tuesday, `WeeklyPriceCalculator` still keys the weekly candle to the **Monday anchor date** (`previousOrSame(DayOfWeek.MONDAY)`), using Tuesday's open as `priceOpen`.
 - **In-Progress Trading Week Refresh:** During Monday–Friday (`isTradingWeekday = true`), `hasPendingWeeklyPrices()` returns `true` whenever any active ticker has daily bars on or after `currentWeekMonday`. Because `latestCalculatedDate` is already that Monday anchor, `WeeklyPriceCalculator` reloads that week's daily bars and updates the existing `WeeklyPrice` row in-place. On Saturday/Sunday, completed weeks are not reprocessed.
 - **Zero-Volume vs. Zero-Price Bars:** `YahooResponseParser` allows `volume == 0` (common for indices or sparse tickers) while rejecting any bar where `open`, `high`, `low`, or `close <= 0`.
-- **Stale Ticker Recovery:** Once `is_stale = true` is set due to a > 0.5% historical close drift, `YahooFinanceDownloader` permanently pauses that ticker until an operator invokes `DELETE /api/tickers/{symbol}/data` (`TickerDataResetService`), which deletes all prices and downstream analytics for that ticker and resets `is_stale = false` for a clean full backfill.
+- **Stale Ticker Recovery:** Once `is_stale = true` is set due to a > 0.5% historical close drift, `YahooFinanceDownloader` permanently pauses that ticker until an operator invokes `DELETE /api/tickers/{symbol}/data` (`TickerResetController` → `TickerDataResetService`), which deletes `daily_trade_decisions`, all downstream analytics, and all weekly/daily prices for that ticker and resets `is_stale = false` for a clean full backfill.
