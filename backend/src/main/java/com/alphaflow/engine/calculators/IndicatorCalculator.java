@@ -5,6 +5,7 @@ import com.alphaflow.engine.indicators.dtos.IndicatorAnchor;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.dtos.TickerIndicatorPlan;
 import com.alphaflow.engine.pipeline.PipelineJob;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.Indicator;
@@ -45,6 +46,7 @@ public class IndicatorCalculator implements PipelineJob {
   public static final String JOB_NAME = "CALCULATE_INDICATOR";
 
   private final IndicatorIncrementalPlanner planner;
+  private final PriceBarLoader priceBarLoader;
   private final DailyPriceRepository dailyPriceRepository;
   private final WeeklyPriceRepository weeklyPriceRepository;
   private final DailyIndicatorRepository dailyIndicatorRepository;
@@ -56,6 +58,7 @@ public class IndicatorCalculator implements PipelineJob {
 
   public IndicatorCalculator(
       IndicatorIncrementalPlanner planner,
+      PriceBarLoader priceBarLoader,
       DailyPriceRepository dailyPriceRepository,
       WeeklyPriceRepository weeklyPriceRepository,
       DailyIndicatorRepository dailyIndicatorRepository,
@@ -63,6 +66,7 @@ public class IndicatorCalculator implements PipelineJob {
       TickerRepository tickerRepository,
       IndicatorDefinitionRepository indicatorDefinitionRepository) {
     this.planner = planner;
+    this.priceBarLoader = priceBarLoader;
     this.dailyPriceRepository = dailyPriceRepository;
     this.weeklyPriceRepository = weeklyPriceRepository;
     this.dailyIndicatorRepository = dailyIndicatorRepository;
@@ -223,7 +227,9 @@ public class IndicatorCalculator implements PipelineJob {
     Ticker ticker = plan.ticker();
     log.info("{}: Computing {} indicators...", ticker.getTickerSymbol(), timeframe);
     List<PriceBar> bars =
-        (preloadedTailBars != null) ? preloadedTailBars : loadFullBars(ticker, timeframe);
+        (preloadedTailBars != null)
+            ? preloadedTailBars
+            : priceBarLoader.loadBars(ticker, timeframe);
     if (!bars.isEmpty()) {
       int savedCount =
           computeAndSaveIndicators(
@@ -268,21 +274,6 @@ public class IndicatorCalculator implements PipelineJob {
       maxDateByTickerId.put((Long) row[0], (LocalDate) row[1]);
     }
     return maxDateByTickerId;
-  }
-
-  private List<PriceBar> loadFullBars(Ticker ticker, Timeframe timeframe) {
-    if (timeframe == Timeframe.DAILY) {
-      return dailyPriceRepository.findByTickerOrderByPriceDateAsc(ticker).stream()
-          .map(PriceBar::from)
-          .toList();
-    } else if (timeframe == Timeframe.WEEKLY) {
-      return weeklyPriceRepository.findByTickerOrderByPriceDateAsc(ticker).stream()
-          .map(PriceBar::from)
-          .toList();
-    } else {
-      log.error("Unsupported timeframe for loading bars: {}", timeframe);
-      throw new IllegalArgumentException("Unsupported timeframe: " + timeframe);
-    }
   }
 
   private int computeAndSaveIndicators(

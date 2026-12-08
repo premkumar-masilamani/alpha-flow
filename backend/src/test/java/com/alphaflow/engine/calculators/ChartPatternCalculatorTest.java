@@ -15,24 +15,34 @@ import static org.mockito.Mockito.when;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.dtos.ChartPatternMatch;
 import com.alphaflow.engine.configs.ChartPatternConfig;
+import com.alphaflow.engine.configs.MarketStructureConfig;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
+import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.structure.DowAtrSwingDetector;
 import com.alphaflow.engine.structure.DowTrendClassifier;
+import com.alphaflow.engine.structure.MarketStructureLoader;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.engine.structure.dtos.SwingPoint;
-import com.alphaflow.engine.structure.enums.SwingType;
+import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.entities.WeeklyMarketStructure;
 import com.alphaflow.persistence.entities.WeeklyPrice;
 import com.alphaflow.persistence.enums.ChartPatternStatus;
 import com.alphaflow.persistence.enums.ChartPatternType;
+import com.alphaflow.persistence.enums.DowTrend;
+import com.alphaflow.persistence.enums.SwingType;
 import com.alphaflow.persistence.repositories.DailyChartPatternRepository;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyChartPatternRepository;
+import com.alphaflow.persistence.repositories.WeeklyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,9 +55,11 @@ class ChartPatternCalculatorTest {
   private WeeklyPriceRepository weeklyPriceRepository;
   private DailyChartPatternRepository dailyChartPatternRepository;
   private WeeklyChartPatternRepository weeklyChartPatternRepository;
+  private DailyMarketStructureRepository dailyMarketStructureRepository;
+  private WeeklyMarketStructureRepository weeklyMarketStructureRepository;
   private TickerRepository tickerRepository;
-  private DowAtrSwingDetector dowAtrSwingDetector;
-  private DowTrendClassifier dowTrendClassifier;
+  private DowAtrSwingDetector fixtureSwingDetector;
+  private DowTrendClassifier fixtureTrendClassifier;
   private ChartPatternCalculator calculator;
   private Ticker ticker;
 
@@ -57,19 +69,20 @@ class ChartPatternCalculatorTest {
     weeklyPriceRepository = mock(WeeklyPriceRepository.class);
     dailyChartPatternRepository = mock(DailyChartPatternRepository.class);
     weeklyChartPatternRepository = mock(WeeklyChartPatternRepository.class);
+    dailyMarketStructureRepository = mock(DailyMarketStructureRepository.class);
+    weeklyMarketStructureRepository = mock(WeeklyMarketStructureRepository.class);
     tickerRepository = mock(TickerRepository.class);
-    dowAtrSwingDetector = new DowAtrSwingDetector();
-    dowTrendClassifier = new DowTrendClassifier();
+    fixtureSwingDetector = new DowAtrSwingDetector();
+    fixtureTrendClassifier = new DowTrendClassifier();
 
     calculator =
         new ChartPatternCalculator(
-            dailyPriceRepository,
-            weeklyPriceRepository,
+            new PriceBarLoader(dailyPriceRepository, weeklyPriceRepository),
+            new MarketStructureLoader(
+                dailyMarketStructureRepository, weeklyMarketStructureRepository),
             dailyChartPatternRepository,
             weeklyChartPatternRepository,
-            tickerRepository,
-            dowAtrSwingDetector,
-            dowTrendClassifier);
+            tickerRepository);
 
     ticker = Ticker.builder().tickerId(1L).tickerSymbol("AAPL").isActive(true).build();
   }
@@ -85,12 +98,71 @@ class ChartPatternCalculatorTest {
   }
 
   private SwingPoint swing(int barIndex, double price, SwingType type) {
+    LocalDate date = LocalDate.of(2026, 1, 1).plusDays(barIndex);
     return new SwingPoint(
-        barIndex,
-        LocalDate.of(2026, 1, 1).plusDays(barIndex),
-        BigDecimal.valueOf(price),
-        type,
-        BigDecimal.valueOf(2.0));
+        barIndex, date, BigDecimal.valueOf(price), type, BigDecimal.valueOf(2.0), date.plusDays(1));
+  }
+
+  private List<ChartPatternMatch> detectFromSwings(List<PriceBar> bars, List<SwingPoint> swings) {
+    Map<LocalDate, DowTrend> trends = new HashMap<>(swings.size());
+    for (int i = 0; i < swings.size(); i++) {
+      trends.put(swings.get(i).date(), fixtureTrendClassifier.classifyPriorTrend(swings, i));
+    }
+    return calculator.detectPatternsFromSwings(bars, swings, trends);
+  }
+
+  private List<DailyMarketStructure> dailyStructuresFrom(List<DailyPrice> prices) {
+    List<PriceBar> bars = prices.stream().map(PriceBar::from).toList();
+    List<BigDecimal> atrSeries =
+        IndicatorMath.calculateWilderAtrSeries(bars, MarketStructureConfig.ATR_PERIOD);
+    List<SwingPoint> swings =
+        fixtureSwingDetector.detectSwings(
+            bars,
+            atrSeries,
+            MarketStructureConfig.ATR_PERIOD,
+            MarketStructureConfig.SWING_ATR_MULTIPLIER);
+    List<DailyMarketStructure> structures = new ArrayList<>();
+    for (int i = 0; i < swings.size(); i++) {
+      SwingPoint swingPoint = swings.get(i);
+      structures.add(
+          DailyMarketStructure.builder()
+              .ticker(ticker)
+              .priceDate(swingPoint.date())
+              .trend(fixtureTrendClassifier.classifyPriorTrend(swings, i))
+              .swingType(swingPoint.type())
+              .swingPrice(IndicatorMath.publish(swingPoint.price()))
+              .atrAtSwing(IndicatorMath.publish(swingPoint.atrAtSwing()))
+              .swingConfirmedDate(swingPoint.confirmationDate())
+              .build());
+    }
+    return structures;
+  }
+
+  private List<WeeklyMarketStructure> weeklyStructuresFrom(List<WeeklyPrice> prices) {
+    List<PriceBar> bars = prices.stream().map(PriceBar::from).toList();
+    List<BigDecimal> atrSeries =
+        IndicatorMath.calculateWilderAtrSeries(bars, MarketStructureConfig.ATR_PERIOD);
+    List<SwingPoint> swings =
+        fixtureSwingDetector.detectSwings(
+            bars,
+            atrSeries,
+            MarketStructureConfig.ATR_PERIOD,
+            MarketStructureConfig.SWING_ATR_MULTIPLIER);
+    List<WeeklyMarketStructure> structures = new ArrayList<>();
+    for (int i = 0; i < swings.size(); i++) {
+      SwingPoint swingPoint = swings.get(i);
+      structures.add(
+          WeeklyMarketStructure.builder()
+              .ticker(ticker)
+              .priceDate(swingPoint.date())
+              .trend(fixtureTrendClassifier.classifyPriorTrend(swings, i))
+              .swingType(swingPoint.type())
+              .swingPrice(IndicatorMath.publish(swingPoint.price()))
+              .atrAtSwing(IndicatorMath.publish(swingPoint.atrAtSwing()))
+              .swingConfirmedDate(swingPoint.confirmationDate())
+              .build());
+    }
+    return structures;
   }
 
   private List<PriceBar> flatBars(int count, double price) {
@@ -214,9 +286,22 @@ class ChartPatternCalculatorTest {
   @Test
   void testExecuteDailySavesPatternsAndPurgesOlder() {
     List<DailyPrice> prices = createDailyPricesWithDoubleTop();
+    List<DailyMarketStructure> dailySwings = new ArrayList<>(dailyStructuresFrom(prices));
+    dailySwings.add(
+        DailyMarketStructure.builder()
+            .ticker(ticker)
+            .priceDate(LocalDate.of(2025, 1, 1))
+            .trend(DowTrend.SIDEWAYS)
+            .swingType(SwingType.HIGH)
+            .swingPrice(BigDecimal.valueOf(200))
+            .atrAtSwing(BigDecimal.ONE)
+            .swingConfirmedDate(LocalDate.of(2025, 1, 2))
+            .build());
     when(dailyChartPatternRepository.findTickersWithPendingDailyChartPatterns())
         .thenReturn(List.of(ticker));
     when(dailyPriceRepository.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(prices);
+    when(dailyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(dailySwings);
 
     calculator.execute(Timeframe.DAILY);
 
@@ -246,11 +331,24 @@ class ChartPatternCalculatorTest {
   @Test
   void testExecuteWeeklyRefreshesInProgressWeekAndPurgesOlder() {
     List<WeeklyPrice> prices = createWeeklyPricesWithDoubleTop();
+    List<WeeklyMarketStructure> weeklySwings = new ArrayList<>(weeklyStructuresFrom(prices));
+    weeklySwings.add(
+        WeeklyMarketStructure.builder()
+            .ticker(ticker)
+            .priceDate(LocalDate.of(2024, 1, 1))
+            .trend(DowTrend.SIDEWAYS)
+            .swingType(SwingType.LOW)
+            .swingPrice(BigDecimal.valueOf(50))
+            .atrAtSwing(BigDecimal.ONE)
+            .swingConfirmedDate(LocalDate.of(2024, 1, 8))
+            .build());
     LocalDate latestDate = prices.getLast().getPriceDate();
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(ticker));
     when(weeklyChartPatternRepository.findLatestPriceDatesForActiveTickers())
         .thenReturn(Map.of(ticker, latestDate));
     when(weeklyPriceRepository.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(prices);
+    when(weeklyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(weeklySwings);
 
     calculator.execute(Timeframe.WEEKLY);
 
@@ -269,6 +367,8 @@ class ChartPatternCalculatorTest {
     when(weeklyChartPatternRepository.findLatestPriceDatesForActiveTickers())
         .thenReturn(Map.of(ticker, latestDate.minusWeeks(1)));
     when(weeklyPriceRepository.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(prices);
+    when(weeklyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(weeklyStructuresFrom(prices));
 
     calculator.execute(Timeframe.WEEKLY);
 
@@ -294,6 +394,8 @@ class ChartPatternCalculatorTest {
     when(tickerRepository.findByIsActiveTrue()).thenReturn(List.of(ticker));
     when(weeklyChartPatternRepository.findLatestPriceDatesForActiveTickers()).thenReturn(Map.of());
     when(weeklyPriceRepository.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(flatWeekly);
+    when(weeklyMarketStructureRepository.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(List.of());
 
     calculator.execute(Timeframe.WEEKLY);
 
@@ -323,13 +425,13 @@ class ChartPatternCalculatorTest {
   }
 
   @Test
-  void testDetectAllPatternsInsufficientBarsAndInsufficientSwings() {
-    assertTrue(calculator.detectAllPatterns(flatBars(10, 100)).isEmpty());
+  void testDetectPatternsFromSwingsInsufficientSwingsReturnsEmpty() {
     assertTrue(
         calculator
             .detectPatternsFromSwings(
                 flatBars(20, 100),
-                List.of(swing(1, 100, SwingType.HIGH), swing(3, 90, SwingType.LOW)))
+                List.of(swing(1, 100, SwingType.HIGH), swing(3, 90, SwingType.LOW)),
+                Map.of())
             .isEmpty());
   }
 
@@ -344,7 +446,7 @@ class ChartPatternCalculatorTest {
     swings.add(swing(9, 90, SwingType.LOW));
     swings.add(swing(10, 99, SwingType.HIGH));
 
-    List<ChartPatternMatch> matches = calculator.detectPatternsFromSwings(bars, swings);
+    List<ChartPatternMatch> matches = detectFromSwings(bars, swings);
     ChartPatternMatch doubleTop =
         matches.stream()
             .filter(match -> match.patternType() == ChartPatternType.DOUBLE_TOP)
@@ -362,7 +464,7 @@ class ChartPatternCalculatorTest {
             swing(9, 90, SwingType.LOW),
             swing(10, 99, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, noTrendSwings).stream()
+        detectFromSwings(bars, noTrendSwings).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.DOUBLE_TOP));
   }
 
@@ -377,7 +479,7 @@ class ChartPatternCalculatorTest {
     swings.add(swing(9, 110, SwingType.HIGH));
     swings.add(swing(10, 101, SwingType.LOW));
 
-    List<ChartPatternMatch> matches = calculator.detectPatternsFromSwings(bars, swings);
+    List<ChartPatternMatch> matches = detectFromSwings(bars, swings);
     ChartPatternMatch doubleBottom =
         matches.stream()
             .filter(match -> match.patternType() == ChartPatternType.DOUBLE_BOTTOM)
@@ -394,7 +496,7 @@ class ChartPatternCalculatorTest {
     rejectedSwings.add(swing(9, 100.5, SwingType.HIGH)); // shallow depth
     rejectedSwings.add(swing(10, 100, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, rejectedSwings).stream()
+        detectFromSwings(bars, rejectedSwings).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.DOUBLE_BOTTOM));
   }
 
@@ -406,7 +508,7 @@ class ChartPatternCalculatorTest {
     wideSpread.add(swing(10, 105, SwingType.HIGH));
     List<PriceBar> bars = flatBars(15, 100);
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, wideSpread).stream()
+        detectFromSwings(bars, wideSpread).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.DOUBLE_TOP));
 
     List<SwingPoint> shallowDepth = new ArrayList<>(uptrendPrefixStartingHigh());
@@ -414,7 +516,7 @@ class ChartPatternCalculatorTest {
     shallowDepth.add(swing(9, 99.5, SwingType.LOW));
     shallowDepth.add(swing(10, 100, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, shallowDepth).stream()
+        detectFromSwings(bars, shallowDepth).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.DOUBLE_TOP));
   }
 
@@ -429,7 +531,7 @@ class ChartPatternCalculatorTest {
     tripleTopSwings.add(swing(11, 96, SwingType.LOW));
     tripleTopSwings.add(swing(12, 109, SwingType.HIGH));
 
-    List<ChartPatternMatch> topMatches = calculator.detectPatternsFromSwings(bars, tripleTopSwings);
+    List<ChartPatternMatch> topMatches = detectFromSwings(bars, tripleTopSwings);
     assertTrue(
         topMatches.stream().anyMatch(match -> match.patternType() == ChartPatternType.TRIPLE_TOP));
 
@@ -440,8 +542,7 @@ class ChartPatternCalculatorTest {
     tripleBottomSwings.add(swing(11, 104, SwingType.HIGH));
     tripleBottomSwings.add(swing(12, 89.5, SwingType.LOW));
 
-    List<ChartPatternMatch> bottomMatches =
-        calculator.detectPatternsFromSwings(bars, tripleBottomSwings);
+    List<ChartPatternMatch> bottomMatches = detectFromSwings(bars, tripleBottomSwings);
     assertTrue(
         bottomMatches.stream()
             .anyMatch(match -> match.patternType() == ChartPatternType.TRIPLE_BOTTOM));
@@ -454,7 +555,7 @@ class ChartPatternCalculatorTest {
     shallowTripleTop.add(swing(11, 99.5, SwingType.LOW));
     shallowTripleTop.add(swing(12, 100, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, shallowTripleTop).stream()
+        detectFromSwings(bars, shallowTripleTop).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.TRIPLE_TOP));
 
     List<SwingPoint> shallowTripleBottom = new ArrayList<>(downtrendPrefixStartingLow());
@@ -464,7 +565,7 @@ class ChartPatternCalculatorTest {
     shallowTripleBottom.add(swing(11, 100.5, SwingType.HIGH));
     shallowTripleBottom.add(swing(12, 100, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, shallowTripleBottom).stream()
+        detectFromSwings(bars, shallowTripleBottom).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.TRIPLE_BOTTOM));
   }
 
@@ -479,7 +580,7 @@ class ChartPatternCalculatorTest {
     List<PriceBar> bars = flatBars(20, 100);
 
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, hnsSwings).stream()
+        detectFromSwings(bars, hnsSwings).stream()
             .anyMatch(match -> match.patternType() == ChartPatternType.HEAD_AND_SHOULDERS));
 
     List<SwingPoint> invHnsSwings = new ArrayList<>(downtrendPrefixStartingLow());
@@ -490,7 +591,7 @@ class ChartPatternCalculatorTest {
     invHnsSwings.add(swing(12, 93, SwingType.LOW));
 
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, invHnsSwings).stream()
+        detectFromSwings(bars, invHnsSwings).stream()
             .anyMatch(match -> match.patternType() == ChartPatternType.INVERSE_HEAD_AND_SHOULDERS));
 
     // Reject asymmetric shoulders and non-prominent head
@@ -501,7 +602,7 @@ class ChartPatternCalculatorTest {
     badShoulders.add(swing(11, 90, SwingType.LOW));
     badShoulders.add(swing(12, 120, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, badShoulders).stream()
+        detectFromSwings(bars, badShoulders).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.HEAD_AND_SHOULDERS));
 
     List<SwingPoint> badInverseShoulders = new ArrayList<>(downtrendPrefixStartingLow());
@@ -511,7 +612,7 @@ class ChartPatternCalculatorTest {
     badInverseShoulders.add(swing(11, 110, SwingType.HIGH));
     badInverseShoulders.add(swing(12, 85, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, badInverseShoulders).stream()
+        detectFromSwings(bars, badInverseShoulders).stream()
             .noneMatch(
                 match -> match.patternType() == ChartPatternType.INVERSE_HEAD_AND_SHOULDERS));
   }
@@ -527,7 +628,7 @@ class ChartPatternCalculatorTest {
             swing(4, 100, SwingType.LOW),
             swing(6, 118, SwingType.HIGH),
             swing(8, 112, SwingType.LOW));
-    List<ChartPatternMatch> ascMatches = calculator.detectPatternsFromSwings(bars, ascAndCupSwings);
+    List<ChartPatternMatch> ascMatches = detectFromSwings(bars, ascAndCupSwings);
     assertTrue(
         ascMatches.stream()
             .anyMatch(match -> match.patternType() == ChartPatternType.ASCENDING_TRIANGLE));
@@ -546,7 +647,7 @@ class ChartPatternCalculatorTest {
             swing(6, 101, SwingType.LOW),
             swing(8, 112, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, descSwings).stream()
+        detectFromSwings(bars, descSwings).stream()
             .anyMatch(match -> match.patternType() == ChartPatternType.DESCENDING_TRIANGLE));
 
     // Rising Wedge
@@ -557,7 +658,7 @@ class ChartPatternCalculatorTest {
             swing(6, 110, SwingType.LOW),
             swing(8, 120, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, risingWedgeSwings).stream()
+        detectFromSwings(bars, risingWedgeSwings).stream()
             .anyMatch(match -> match.patternType() == ChartPatternType.RISING_WEDGE));
 
     // Non-converging rising channel (rejected as rising wedge)
@@ -568,7 +669,7 @@ class ChartPatternCalculatorTest {
             swing(6, 105, SwingType.LOW),
             swing(8, 125, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, risingChannel).stream()
+        detectFromSwings(bars, risingChannel).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.RISING_WEDGE));
 
     // Falling Wedge
@@ -579,7 +680,7 @@ class ChartPatternCalculatorTest {
             swing(6, 108, SwingType.HIGH),
             swing(8, 95, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, fallingWedgeSwings).stream()
+        detectFromSwings(bars, fallingWedgeSwings).stream()
             .anyMatch(match -> match.patternType() == ChartPatternType.FALLING_WEDGE));
 
     // Non-converging falling channel (rejected as falling wedge)
@@ -590,7 +691,7 @@ class ChartPatternCalculatorTest {
             swing(6, 115, SwingType.HIGH),
             swing(8, 90, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, fallingChannel).stream()
+        detectFromSwings(bars, fallingChannel).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.FALLING_WEDGE));
   }
 
@@ -605,7 +706,7 @@ class ChartPatternCalculatorTest {
             swing(3, 100, SwingType.HIGH),
             swing(4, 99, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, shallowCup).stream()
+        detectFromSwings(bars, shallowCup).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.CUP_AND_HANDLE));
 
     // Handle deeper than half of cup
@@ -616,7 +717,7 @@ class ChartPatternCalculatorTest {
             swing(3, 120, SwingType.HIGH),
             swing(4, 105, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, deepHandle).stream()
+        detectFromSwings(bars, deepHandle).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.CUP_AND_HANDLE));
   }
 
@@ -631,7 +732,7 @@ class ChartPatternCalculatorTest {
             swing(6, 119, SwingType.HIGH),
             swing(8, 110, SwingType.LOW));
     ChartPatternMatch atLastBar =
-        calculator.detectPatternsFromSwings(lastBarList, bullishSwings).stream()
+        detectFromSwings(lastBarList, bullishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.ASCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -641,7 +742,7 @@ class ChartPatternCalculatorTest {
     // Bullish: IN_PROGRESS with subsequent bars inside range
     List<PriceBar> inRangeBars = new ArrayList<>(flatBars(11, 110));
     ChartPatternMatch inProgress =
-        calculator.detectPatternsFromSwings(inRangeBars, bullishSwings).stream()
+        detectFromSwings(inRangeBars, bullishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.ASCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -653,7 +754,7 @@ class ChartPatternCalculatorTest {
     invalidatedPreBars.set(9, bar(9, 100, 101, 95, 96));
     invalidatedPreBars.set(10, bar(10, 120, 126, 119, 125));
     ChartPatternMatch invPre =
-        calculator.detectPatternsFromSwings(invalidatedPreBars, bullishSwings).stream()
+        detectFromSwings(invalidatedPreBars, bullishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.ASCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -665,7 +766,7 @@ class ChartPatternCalculatorTest {
     completedBars.set(9, bar(9, 120, 125, 119, 123));
     completedBars.set(10, bar(10, 123, 126, 121, 124));
     ChartPatternMatch completed =
-        calculator.detectPatternsFromSwings(completedBars, bullishSwings).stream()
+        detectFromSwings(completedBars, bullishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.ASCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -677,7 +778,7 @@ class ChartPatternCalculatorTest {
     invalidatedPostBars.set(9, bar(9, 120, 125, 119, 123));
     invalidatedPostBars.set(10, bar(10, 123, 124, 95, 96));
     ChartPatternMatch invPost =
-        calculator.detectPatternsFromSwings(invalidatedPostBars, bullishSwings).stream()
+        detectFromSwings(invalidatedPostBars, bullishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.ASCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -696,7 +797,7 @@ class ChartPatternCalculatorTest {
     bearInvPre.set(9, bar(9, 118, 125, 117, 123));
     bearInvPre.set(10, bar(10, 100, 101, 94, 95));
     ChartPatternMatch bearishInvPre =
-        calculator.detectPatternsFromSwings(bearInvPre, bearishSwings).stream()
+        detectFromSwings(bearInvPre, bearishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.DESCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -707,7 +808,7 @@ class ChartPatternCalculatorTest {
     bearCompleted.set(9, bar(9, 100, 101, 95, 96));
     bearCompleted.set(10, bar(10, 96, 98, 92, 94));
     ChartPatternMatch bearishCompleted =
-        calculator.detectPatternsFromSwings(bearCompleted, bearishSwings).stream()
+        detectFromSwings(bearCompleted, bearishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.DESCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -718,7 +819,7 @@ class ChartPatternCalculatorTest {
     bearInvPost.set(9, bar(9, 100, 101, 95, 96));
     bearInvPost.set(10, bar(10, 96, 125, 95, 123));
     ChartPatternMatch bearishInvPost =
-        calculator.detectPatternsFromSwings(bearInvPost, bearishSwings).stream()
+        detectFromSwings(bearInvPost, bearishSwings).stream()
             .filter(match -> match.patternType() == ChartPatternType.DESCENDING_TRIANGLE)
             .findFirst()
             .orElseThrow();
@@ -737,7 +838,7 @@ class ChartPatternCalculatorTest {
     higherRightShoulder.add(swing(12, 120, SwingType.HIGH));
     List<PriceBar> bars = flatBars(20, 100);
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, higherRightShoulder).stream()
+        detectFromSwings(bars, higherRightShoulder).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.HEAD_AND_SHOULDERS));
 
     // Inverse H&S where head < leftShoulder but head >= rightShoulder
@@ -748,7 +849,7 @@ class ChartPatternCalculatorTest {
     lowerRightShoulder.add(swing(11, 108, SwingType.HIGH));
     lowerRightShoulder.add(swing(12, 80, SwingType.LOW));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, lowerRightShoulder).stream()
+        detectFromSwings(bars, lowerRightShoulder).stream()
             .noneMatch(
                 match -> match.patternType() == ChartPatternType.INVERSE_HEAD_AND_SHOULDERS));
 
@@ -760,7 +861,7 @@ class ChartPatternCalculatorTest {
             swing(6, 98, SwingType.LOW),
             swing(8, 120, SwingType.HIGH));
     assertTrue(
-        calculator.detectPatternsFromSwings(bars, expandingLow).stream()
+        detectFromSwings(bars, expandingLow).stream()
             .noneMatch(match -> match.patternType() == ChartPatternType.RISING_WEDGE));
 
     // Verify selfProxy invocation path

@@ -42,9 +42,6 @@ public interface DailySupportResistanceRepository
       """)
   List<Ticker> findTickersWithPendingDailySupportResistance();
 
-  @Query("SELECT MAX(dsr.priceDate) FROM DailySupportResistance dsr WHERE dsr.ticker = :ticker")
-  LocalDate findLatestPriceDateByTicker(@Param("ticker") Ticker ticker);
-
   List<DailySupportResistance> findByTickerAndPriceDate(Ticker ticker, LocalDate priceDate);
 
   @Modifying

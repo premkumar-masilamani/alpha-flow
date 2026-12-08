@@ -44,9 +44,6 @@ public interface WeeklySupportResistanceRepository
     return hasPendingWeeklySupportResistance(currentWeekMonday, isTradingWeekday);
   }
 
-  @Query("SELECT MAX(wsr.priceDate) FROM WeeklySupportResistance wsr WHERE wsr.ticker = :ticker")
-  LocalDate findLatestPriceDateByTicker(@Param("ticker") Ticker ticker);
-
   @Query(
       """
       SELECT tk, MAX(wsr.priceDate)

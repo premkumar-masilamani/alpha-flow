@@ -44,9 +44,6 @@ public interface WeeklyCandlestickPatternRepository
     return hasPendingWeeklyCandlestickPatterns(currentWeekMonday, isTradingWeekday);
   }
 
-  @Query("SELECT MAX(wcp.priceDate) FROM WeeklyCandlestickPattern wcp WHERE wcp.ticker = :ticker")
-  LocalDate findLatestPriceDateByTicker(@Param("ticker") Ticker ticker);
-
   @Query(
       """
       SELECT tk, MAX(wcp.priceDate)

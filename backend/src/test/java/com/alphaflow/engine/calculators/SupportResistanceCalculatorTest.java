@@ -14,18 +14,28 @@ import static org.mockito.Mockito.when;
 import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.dtos.Bucket;
 import com.alphaflow.engine.calculators.enums.LevelType;
-import com.alphaflow.engine.configs.SupportResistanceConfig;
+import com.alphaflow.engine.configs.MarketStructureConfig;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
+import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.structure.DowAtrSwingDetector;
+import com.alphaflow.engine.structure.MarketStructureLoader;
+import com.alphaflow.engine.structure.PriceBarLoader;
+import com.alphaflow.engine.structure.dtos.SwingPoint;
+import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.DailySupportResistance;
 import com.alphaflow.persistence.entities.Ticker;
+import com.alphaflow.persistence.entities.WeeklyMarketStructure;
 import com.alphaflow.persistence.entities.WeeklyPrice;
 import com.alphaflow.persistence.entities.WeeklySupportResistance;
 import com.alphaflow.persistence.enums.Country;
+import com.alphaflow.persistence.enums.DowTrend;
+import com.alphaflow.persistence.enums.SwingType;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailySupportResistanceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
+import com.alphaflow.persistence.repositories.WeeklyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import com.alphaflow.persistence.repositories.WeeklySupportResistanceRepository;
 import java.lang.reflect.Field;
@@ -48,7 +58,10 @@ class SupportResistanceCalculatorTest {
   private WeeklyPriceRepository weeklyPriceRepo;
   private DailySupportResistanceRepository dailySrRepo;
   private WeeklySupportResistanceRepository weeklySrRepo;
+  private DailyMarketStructureRepository dailyMarketStructureRepo;
+  private WeeklyMarketStructureRepository weeklyMarketStructureRepo;
   private TickerRepository tickerRepo;
+  private DowAtrSwingDetector fixtureSwingDetector;
   private SupportResistanceCalculator calculator;
   private Ticker ticker;
 
@@ -58,16 +71,18 @@ class SupportResistanceCalculatorTest {
     weeklyPriceRepo = mock(WeeklyPriceRepository.class);
     dailySrRepo = mock(DailySupportResistanceRepository.class);
     weeklySrRepo = mock(WeeklySupportResistanceRepository.class);
+    dailyMarketStructureRepo = mock(DailyMarketStructureRepository.class);
+    weeklyMarketStructureRepo = mock(WeeklyMarketStructureRepository.class);
     tickerRepo = mock(TickerRepository.class);
+    fixtureSwingDetector = new DowAtrSwingDetector();
 
     calculator =
         new SupportResistanceCalculator(
-            dailyPriceRepo,
-            weeklyPriceRepo,
+            new PriceBarLoader(dailyPriceRepo, weeklyPriceRepo),
+            new MarketStructureLoader(dailyMarketStructureRepo, weeklyMarketStructureRepo),
             dailySrRepo,
             weeklySrRepo,
-            tickerRepo,
-            new DowAtrSwingDetector());
+            tickerRepo);
 
     ticker =
         Ticker.builder()
@@ -90,9 +105,49 @@ class SupportResistanceCalculatorTest {
 
   /** Appends {@code ATR_PERIOD} steady 10-point seed bars centered around {@code basePrice}. */
   private void appendSeedBars(List<PriceBar> bars, int basePrice) {
-    for (int i = 0; i < SupportResistanceConfig.ATR_PERIOD; i++) {
+    for (int i = 0; i < MarketStructureConfig.ATR_PERIOD; i++) {
       bars.add(bar(bars.size(), basePrice, basePrice + 5, basePrice - 5, basePrice));
     }
+  }
+
+  private List<SwingPoint> detectSwings(List<PriceBar> bars) {
+    List<BigDecimal> atrSeries =
+        IndicatorMath.calculateWilderAtrSeries(bars, MarketStructureConfig.ATR_PERIOD);
+    return fixtureSwingDetector.detectSwings(
+        bars,
+        atrSeries,
+        MarketStructureConfig.ATR_PERIOD,
+        MarketStructureConfig.SWING_ATR_MULTIPLIER);
+  }
+
+  private List<DailyMarketStructure> dailyStructuresFrom(List<PriceBar> bars) {
+    return detectSwings(bars).stream()
+        .map(swing ->
+            DailyMarketStructure.builder()
+                .ticker(ticker)
+                .priceDate(swing.date())
+                .trend(DowTrend.SIDEWAYS)
+                .swingType(swing.type())
+                .swingPrice(IndicatorMath.publish(swing.price()))
+                .atrAtSwing(IndicatorMath.publish(swing.atrAtSwing()))
+                .swingConfirmedDate(swing.confirmationDate())
+                .build())
+        .toList();
+  }
+
+  private List<WeeklyMarketStructure> weeklyStructuresFrom(List<PriceBar> bars) {
+    return detectSwings(bars).stream()
+        .map(swing ->
+            WeeklyMarketStructure.builder()
+                .ticker(ticker)
+                .priceDate(swing.date())
+                .trend(DowTrend.SIDEWAYS)
+                .swingType(swing.type())
+                .swingPrice(IndicatorMath.publish(swing.price()))
+                .atrAtSwing(IndicatorMath.publish(swing.atrAtSwing()))
+                .swingConfirmedDate(swing.confirmationDate())
+                .build())
+        .toList();
   }
 
   /** Appends steady 10-point bars stepping from {@code startPrice} to {@code endPrice}. */
@@ -229,11 +284,38 @@ class SupportResistanceCalculatorTest {
   @Test
   void testComputeSupportResistancesForTickerDailyAndWeeklyEndToEnd() {
     List<PriceBar> bars = buildOscillatingBars(125);
+
+    List<DailyMarketStructure> dailySwings = new ArrayList<>(dailyStructuresFrom(bars));
+    dailySwings.add(
+        DailyMarketStructure.builder()
+            .ticker(ticker)
+            .priceDate(EPOCH.minusDays(5))
+            .trend(DowTrend.SIDEWAYS)
+            .swingType(SwingType.HIGH)
+            .swingPrice(BigDecimal.valueOf(200))
+            .atrAtSwing(BigDecimal.TEN)
+            .swingConfirmedDate(EPOCH.minusDays(4))
+            .build());
+    List<WeeklyMarketStructure> weeklySwings = new ArrayList<>(weeklyStructuresFrom(bars));
+    weeklySwings.add(
+        WeeklyMarketStructure.builder()
+            .ticker(ticker)
+            .priceDate(EPOCH.minusDays(5))
+            .trend(DowTrend.SIDEWAYS)
+            .swingType(SwingType.LOW)
+            .swingPrice(BigDecimal.valueOf(50))
+            .atrAtSwing(BigDecimal.TEN)
+            .swingConfirmedDate(EPOCH.minusDays(4))
+            .build());
+
     List<DailyPrice> dailyPrices = bars.stream().map(this::dailyFrom).toList();
     List<WeeklyPrice> weeklyPrices = bars.stream().map(this::weeklyFrom).toList();
-
     when(dailyPriceRepo.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(dailyPrices);
     when(weeklyPriceRepo.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(weeklyPrices);
+    when(dailyMarketStructureRepo.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(dailySwings);
+    when(weeklyMarketStructureRepo.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(weeklySwings);
 
     calculator.computeSupportResistancesForTicker(ticker, Timeframe.DAILY, null);
     calculator.computeSupportResistancesForTicker(ticker, Timeframe.WEEKLY, null);
@@ -264,6 +346,8 @@ class SupportResistanceCalculatorTest {
     LocalDate latestDate = bars.getLast().date();
 
     when(weeklyPriceRepo.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(weeklyPrices);
+    when(weeklyMarketStructureRepo.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(weeklyStructuresFrom(bars));
 
     // 1. Advancing to a newer week (latestCalculatedDate < priceDate) does not delete priceDate
     calculator.computeSupportResistancesForTicker(
@@ -297,6 +381,8 @@ class SupportResistanceCalculatorTest {
     LocalDate latestDate = flatBars.getLast().date();
 
     when(weeklyPriceRepo.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(weeklyPrices);
+    when(weeklyMarketStructureRepo.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(List.of());
 
     calculator.computeSupportResistancesForTicker(ticker, Timeframe.WEEKLY, latestDate);
 
@@ -313,10 +399,19 @@ class SupportResistanceCalculatorTest {
     List<PriceBar> flatBars = List.of(bar(0, 100, 105, 95, 100));
     when(dailyPriceRepo.findByTickerOrderByPriceDateAsc(ticker))
         .thenReturn(flatBars.stream().map(this::dailyFrom).toList());
+    when(dailyMarketStructureRepo.findSwingsByTickerOrderByPriceDateAsc(ticker))
+        .thenReturn(List.of());
 
     calculator.computeSupportResistancesForTicker(ticker, Timeframe.DAILY, null);
 
     verify(dailySrRepo, never()).saveAll(any());
+
+    List<SwingPoint> syntheticSwings =
+        List.of(
+            new SwingPoint(0, EPOCH, BigDecimal.valueOf(100), SwingType.LOW, BigDecimal.TEN, EPOCH),
+            new SwingPoint(
+                0, EPOCH, BigDecimal.valueOf(101), SwingType.HIGH, BigDecimal.TEN, EPOCH));
+    assertTrue(calculator.computeBuckets(flatBars, syntheticSwings).isEmpty());
   }
 
   @Test
@@ -331,7 +426,7 @@ class SupportResistanceCalculatorTest {
     final LocalDate retestDate = bars.getLast().date();
     appendLeg(bars, 151, 185);
 
-    List<Bucket> buckets = calculator.computeBuckets(bars);
+    List<Bucket> buckets = calculator.computeBuckets(bars, detectSwings(bars));
 
     assertEquals(1, buckets.size());
     Bucket polarityZone = buckets.getFirst();
@@ -351,7 +446,7 @@ class SupportResistanceCalculatorTest {
     appendLeg(bars, 100, 149);
     appendLeg(bars, 149, 115);
 
-    List<Bucket> buckets = calculator.computeBuckets(bars);
+    List<Bucket> buckets = calculator.computeBuckets(bars, detectSwings(bars));
 
     assertEquals(1, buckets.size());
     Bucket flippedZone = buckets.getFirst();
@@ -371,7 +466,7 @@ class SupportResistanceCalculatorTest {
     appendLeg(bars, 185, 105);
     appendLeg(bars, 105, 120);
 
-    List<Bucket> buckets = calculator.computeBuckets(bars);
+    List<Bucket> buckets = calculator.computeBuckets(bars, detectSwings(bars));
 
     boolean hasBroken150Zone =
         buckets.stream()
@@ -388,7 +483,8 @@ class SupportResistanceCalculatorTest {
     oneFalseBreakoutBars.add(bar(oneFalseBreakoutBars.size(), 92, 104, 92, 103));
     oneFalseBreakoutBars.add(bar(oneFalseBreakoutBars.size(), 103, 112, 102, 110));
 
-    List<Bucket> afterOneFbo = calculator.computeBuckets(oneFalseBreakoutBars);
+    List<Bucket> afterOneFbo =
+        calculator.computeBuckets(oneFalseBreakoutBars, detectSwings(oneFalseBreakoutBars));
     boolean hasSupportAfterOneFbo =
         afterOneFbo.stream()
             .anyMatch(bucket -> bucket.getMidpoint().compareTo(new BigDecimal("110")) < 0);
@@ -399,7 +495,8 @@ class SupportResistanceCalculatorTest {
     twoFalseBreakoutBars.add(bar(twoFalseBreakoutBars.size(), 92, 104, 92, 103));
     twoFalseBreakoutBars.add(bar(twoFalseBreakoutBars.size(), 103, 112, 102, 110));
 
-    List<Bucket> afterTwoFbo = calculator.computeBuckets(twoFalseBreakoutBars);
+    List<Bucket> afterTwoFbo =
+        calculator.computeBuckets(twoFalseBreakoutBars, detectSwings(twoFalseBreakoutBars));
     boolean hasSupportAfterTwoFbo =
         afterTwoFbo.stream()
             .anyMatch(bucket -> bucket.getMidpoint().compareTo(new BigDecimal("110")) < 0);
@@ -410,7 +507,8 @@ class SupportResistanceCalculatorTest {
   @Test
   void testInsideZoneRetainsLastSwingStructuralRole() {
     List<PriceBar> testingResistanceBars = buildOscillatingBars(151);
-    List<Bucket> resistanceTestBuckets = calculator.computeBuckets(testingResistanceBars);
+    List<Bucket> resistanceTestBuckets =
+        calculator.computeBuckets(testingResistanceBars, detectSwings(testingResistanceBars));
     Bucket upperZone = resistanceTestBuckets.getFirst();
     assertTrue(new BigDecimal("151").compareTo(upperZone.getBottom()) >= 0);
     assertTrue(new BigDecimal("151").compareTo(upperZone.getTop()) <= 0);
@@ -420,7 +518,8 @@ class SupportResistanceCalculatorTest {
         "Close inside resistance band without clearing top must remain RESISTANCE");
 
     List<PriceBar> testingSupportBars = buildOscillatingBars(102);
-    List<Bucket> supportTestBuckets = calculator.computeBuckets(testingSupportBars);
+    List<Bucket> supportTestBuckets =
+        calculator.computeBuckets(testingSupportBars, detectSwings(testingSupportBars));
     Bucket lowerZone = supportTestBuckets.getLast();
     assertTrue(new BigDecimal("102").compareTo(lowerZone.getBottom()) >= 0);
     assertTrue(new BigDecimal("102").compareTo(lowerZone.getTop()) <= 0);
@@ -441,7 +540,7 @@ class SupportResistanceCalculatorTest {
     appendLeg(bars, 130, 106);
     appendLeg(bars, 106, 125);
 
-    List<Bucket> buckets = calculator.computeBuckets(bars);
+    List<Bucket> buckets = calculator.computeBuckets(bars, detectSwings(bars));
     assertFalse(buckets.isEmpty());
   }
 
@@ -497,16 +596,6 @@ class SupportResistanceCalculatorTest {
 
   @Test
   void testUnsupportedTimeframeBranchesThrowIllegalArgumentException() throws Exception {
-    Method loadBarsMethod =
-        SupportResistanceCalculator.class.getDeclaredMethod(
-            "loadBars", Ticker.class, Timeframe.class);
-    loadBarsMethod.setAccessible(true);
-    InvocationTargetException loadException =
-        assertThrows(
-            InvocationTargetException.class,
-            () -> loadBarsMethod.invoke(calculator, ticker, (Timeframe) null));
-    assertTrue(loadException.getCause() instanceof IllegalArgumentException);
-
     Method saveMethod =
         SupportResistanceCalculator.class.getDeclaredMethod(
             "saveSupportResistances", Ticker.class, List.class, Timeframe.class);

@@ -8,15 +8,6 @@ import java.math.BigDecimal;
  */
 public final class SupportResistanceConfig {
 
-  /** Wilder smoothing period used to compute the rolling Average True Range (ATR) series. */
-  public static final int ATR_PERIOD = 14;
-
-  /**
-   * Rolling ATR multiplier applied to Close-based retracements to confirm a Dow Theory wave
-   * reversal.
-   */
-  public static final BigDecimal SWING_ATR_MULTIPLIER = new BigDecimal("2.0");
-
   /** Latest-bar ATR multiplier defining the total vertical thickness of each S&amp;R zone band. */
   public static final BigDecimal ZONE_ATR_MULTIPLIER = new BigDecimal("1.0");
 

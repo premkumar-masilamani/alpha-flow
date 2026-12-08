@@ -5,6 +5,7 @@ import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.repositories.DailyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.DailyChartPatternRepository;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailySupportResistanceRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
@@ -12,6 +13,7 @@ import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.WeeklyChartPatternRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
+import com.alphaflow.persistence.repositories.WeeklyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import com.alphaflow.persistence.repositories.WeeklySupportResistanceRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +35,8 @@ public class TickerDataResetService {
   private final WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository;
   private final DailyChartPatternRepository dailyChartPatternRepository;
   private final WeeklyChartPatternRepository weeklyChartPatternRepository;
+  private final DailyMarketStructureRepository dailyMarketStructureRepository;
+  private final WeeklyMarketStructureRepository weeklyMarketStructureRepository;
   private final DailyTradeDecisionRepository dailyTradeDecisionRepository;
 
   public TickerDataResetService(
@@ -47,6 +51,8 @@ public class TickerDataResetService {
       WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository,
       DailyChartPatternRepository dailyChartPatternRepository,
       WeeklyChartPatternRepository weeklyChartPatternRepository,
+      DailyMarketStructureRepository dailyMarketStructureRepository,
+      WeeklyMarketStructureRepository weeklyMarketStructureRepository,
       DailyTradeDecisionRepository dailyTradeDecisionRepository) {
     this.tickerRepository = tickerRepository;
     this.dailyPriceRepository = dailyPriceRepository;
@@ -59,6 +65,8 @@ public class TickerDataResetService {
     this.weeklyCandlestickPatternRepository = weeklyCandlestickPatternRepository;
     this.dailyChartPatternRepository = dailyChartPatternRepository;
     this.weeklyChartPatternRepository = weeklyChartPatternRepository;
+    this.dailyMarketStructureRepository = dailyMarketStructureRepository;
+    this.weeklyMarketStructureRepository = weeklyMarketStructureRepository;
     this.dailyTradeDecisionRepository = dailyTradeDecisionRepository;
   }
 
@@ -84,6 +92,8 @@ public class TickerDataResetService {
       weeklySupportResistanceRepository.deleteByTicker(ticker);
       dailyIndicatorRepository.deleteByTicker(ticker);
       weeklyIndicatorRepository.deleteByTicker(ticker);
+      dailyMarketStructureRepository.deleteByTicker(ticker);
+      weeklyMarketStructureRepository.deleteByTicker(ticker);
       weeklyPriceRepository.deleteByTicker(ticker);
       dailyPriceRepository.deleteByTicker(ticker);
 

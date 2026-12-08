@@ -44,9 +44,6 @@ public interface DailyCandlestickPatternRepository
       """)
   List<Ticker> findTickersWithPendingDailyCandlestickPatterns();
 
-  @Query("SELECT MAX(dcp.priceDate) FROM DailyCandlestickPattern dcp WHERE dcp.ticker = :ticker")
-  LocalDate findLatestPriceDateByTicker(@Param("ticker") Ticker ticker);
-
   @Query(
       """
       SELECT tk, MAX(dcp.priceDate)

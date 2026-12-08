@@ -5,15 +5,14 @@ import com.alphaflow.engine.calculators.dtos.PatternMatch;
 import com.alphaflow.engine.indicators.dtos.PriceBar;
 import com.alphaflow.engine.indicators.utils.IndicatorMath;
 import com.alphaflow.engine.pipeline.PipelineJob;
+import com.alphaflow.engine.structure.PriceBarLoader;
 import com.alphaflow.persistence.entities.DailyCandlestickPattern;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.WeeklyCandlestickPattern;
 import com.alphaflow.persistence.enums.CandlestickPattern;
 import com.alphaflow.persistence.repositories.DailyCandlestickPatternRepository;
-import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.TickerRepository;
 import com.alphaflow.persistence.repositories.WeeklyCandlestickPatternRepository;
-import com.alphaflow.persistence.repositories.WeeklyPriceRepository;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -50,8 +49,7 @@ public class CandlestickPatternCalculator implements PipelineJob {
   private static final int LOOKBACK_BARS = MIN_BARS - 1;
   private static final int PERIOD_BODY_SMA = 14;
 
-  private final DailyPriceRepository dailyPriceRepository;
-  private final WeeklyPriceRepository weeklyPriceRepository;
+  private final PriceBarLoader priceBarLoader;
   private final DailyCandlestickPatternRepository dailyCandlestickPatternRepository;
   private final WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository;
   private final TickerRepository tickerRepository;
@@ -59,13 +57,11 @@ public class CandlestickPatternCalculator implements PipelineJob {
   @Autowired @Lazy private CandlestickPatternCalculator selfProxy;
 
   public CandlestickPatternCalculator(
-      DailyPriceRepository dailyPriceRepository,
-      WeeklyPriceRepository weeklyPriceRepository,
+      PriceBarLoader priceBarLoader,
       DailyCandlestickPatternRepository dailyCandlestickPatternRepository,
       WeeklyCandlestickPatternRepository weeklyCandlestickPatternRepository,
       TickerRepository tickerRepository) {
-    this.dailyPriceRepository = dailyPriceRepository;
-    this.weeklyPriceRepository = weeklyPriceRepository;
+    this.priceBarLoader = priceBarLoader;
     this.dailyCandlestickPatternRepository = dailyCandlestickPatternRepository;
     this.weeklyCandlestickPatternRepository = weeklyCandlestickPatternRepository;
     this.tickerRepository = tickerRepository;
@@ -139,10 +135,7 @@ public class CandlestickPatternCalculator implements PipelineJob {
   }
 
   private void processDailyPatterns(Ticker ticker, LocalDate latestCalculatedDate) {
-    List<PriceBar> bars =
-        dailyPriceRepository.findByTickerOrderByPriceDateAsc(ticker).stream()
-            .map(PriceBar::from)
-            .toList();
+    List<PriceBar> bars = priceBarLoader.loadBars(ticker, Timeframe.DAILY);
     if (bars.size() >= MIN_BARS) {
       int lastIndex = findDateIndex(bars, latestCalculatedDate);
       int startIndex = lastIndex != -1 ? Math.max(LOOKBACK_BARS, lastIndex + 1) : LOOKBACK_BARS;
@@ -169,10 +162,7 @@ public class CandlestickPatternCalculator implements PipelineJob {
   }
 
   private void processWeeklyPatterns(Ticker ticker, LocalDate latestCalculatedDate) {
-    List<PriceBar> bars =
-        weeklyPriceRepository.findByTickerOrderByPriceDateAsc(ticker).stream()
-            .map(PriceBar::from)
-            .toList();
+    List<PriceBar> bars = priceBarLoader.loadBars(ticker, Timeframe.WEEKLY);
     if (bars.size() >= MIN_BARS) {
       int lastIndex = findDateIndex(bars, latestCalculatedDate);
       int startIndex = lastIndex != -1 ? Math.max(LOOKBACK_BARS, lastIndex) : LOOKBACK_BARS;

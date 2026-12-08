@@ -2,27 +2,29 @@
 
 ## 1. Purpose & Role in Pipeline
 
-The AlphaFlow technical analysis backend runs a deterministic, 11-step Spring Batch pipeline (`dailyPipelineJob`) that transforms raw end-of-day OHLCV market quotes into daily analytics, weekly analytics, and daily trade decisions:
+The AlphaFlow technical analysis backend runs a deterministic, 13-step Spring Batch pipeline (`dailyPipelineJob`) that transforms raw end-of-day OHLCV market quotes into daily analytics, weekly analytics, and daily trade decisions:
 
-- **Phase 1 — Daily Analysis (Steps 1–5):** Ingests end-of-day bars from Yahoo Finance into `daily_prices`, then computes Daily Support & Resistance zones, Daily Candlestick Patterns, Daily Technical Indicators, and Daily Chart Patterns.
-- **Phase 2 — Weekly Analysis (Steps 6–10):** Aggregates daily bars into Monday-keyed weekly candles in `weekly_prices`, then computes Weekly Support & Resistance zones, Weekly Candlestick Patterns, Weekly Technical Indicators, and Weekly Chart Patterns.
-- **Phase 3 — Decision Synthesis (Step 11):** Synthesizes Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA alignment, and Daily Volume confirmation into immutable daily `BUY` / `SELL` / `HOLD` verdicts and conviction levels in `daily_trade_decisions`.
+- **Phase 1 — Daily Analysis (Steps 1–6):** Ingests end-of-day bars from Yahoo Finance into `daily_prices`, computes Daily Market Structures (Dow-ATR swings and point-in-time trends), then computes Daily Support & Resistance zones, Daily Candlestick Patterns, Daily Technical Indicators, and Daily Chart Patterns.
+- **Phase 2 — Weekly Analysis (Steps 7–12):** Aggregates daily bars into Monday-keyed weekly candles in `weekly_prices`, computes Weekly Market Structures, then computes Weekly Support & Resistance zones, Weekly Candlestick Patterns, Weekly Technical Indicators, and Weekly Chart Patterns.
+- **Phase 3 — Decision Synthesis (Step 13):** Synthesizes Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA alignment, and Daily Volume confirmation into immutable daily `BUY` / `SELL` / `HOLD` verdicts and conviction levels in `daily_trade_decisions`.
 
 ### Pipeline Stage Index
 
 | Step | Step Name | Implementation (`PipelineJob`) | Timeframe | Detailed Guide |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | `DOWNLOAD_DAILY_PRICE` | `YahooFinanceDownloader` | `null` (Daily) | [Price Ingestion & Aggregation](./price-ingestion.md) |
-| 2 | `CALCULATE_DAILY_SUPPORT_RESISTANCE` | `SupportResistanceCalculator` | `DAILY` | [Support & Resistance](./support-resistance.md) |
-| 3 | `CALCULATE_DAILY_CANDLESTICK_PATTERN` | `CandlestickPatternCalculator` | `DAILY` | [Candlestick Patterns](./candlestick-patterns.md) |
-| 4 | `CALCULATE_DAILY_INDICATOR` | `IndicatorCalculator` | `DAILY` | [Technical Indicators](./indicators.md) |
-| 5 | `CALCULATE_DAILY_CHART_PATTERN` | `ChartPatternCalculator` | `DAILY` | [Chart Patterns](./chart-patterns.md) |
-| 6 | `CALCULATE_WEEKLY_PRICE` | `WeeklyPriceCalculator` | `null` (Weekly) | [Price Ingestion & Aggregation](./price-ingestion.md) |
-| 7 | `CALCULATE_WEEKLY_SUPPORT_RESISTANCE` | `SupportResistanceCalculator` | `WEEKLY` | [Support & Resistance](./support-resistance.md) |
-| 8 | `CALCULATE_WEEKLY_CANDLESTICK_PATTERN` | `CandlestickPatternCalculator` | `WEEKLY` | [Candlestick Patterns](./candlestick-patterns.md) |
-| 9 | `CALCULATE_WEEKLY_INDICATOR` | `IndicatorCalculator` | `WEEKLY` | [Technical Indicators](./indicators.md) |
-| 10 | `CALCULATE_WEEKLY_CHART_PATTERN` | `ChartPatternCalculator` | `WEEKLY` | [Chart Patterns](./chart-patterns.md) |
-| 11 | `CALCULATE_TRADE_DECISION` | `TradeDecisionCalculator` | `null` (Multi-TF → Daily) | [Trade Decisions](./trade-decisions.md) |
+| 2 | `CALCULATE_DAILY_MARKET_STRUCTURE` | `MarketStructureCalculator` | `DAILY` | [Support & Resistance](./support-resistance.md) / [Chart Patterns](./chart-patterns.md) |
+| 3 | `CALCULATE_DAILY_SUPPORT_RESISTANCE` | `SupportResistanceCalculator` | `DAILY` | [Support & Resistance](./support-resistance.md) |
+| 4 | `CALCULATE_DAILY_CANDLESTICK_PATTERN` | `CandlestickPatternCalculator` | `DAILY` | [Candlestick Patterns](./candlestick-patterns.md) |
+| 5 | `CALCULATE_DAILY_INDICATOR` | `IndicatorCalculator` | `DAILY` | [Technical Indicators](./indicators.md) |
+| 6 | `CALCULATE_DAILY_CHART_PATTERN` | `ChartPatternCalculator` | `DAILY` | [Chart Patterns](./chart-patterns.md) |
+| 7 | `CALCULATE_WEEKLY_PRICE` | `WeeklyPriceCalculator` | `null` (Weekly) | [Price Ingestion & Aggregation](./price-ingestion.md) |
+| 8 | `CALCULATE_WEEKLY_MARKET_STRUCTURE` | `MarketStructureCalculator` | `WEEKLY` | [Support & Resistance](./support-resistance.md) / [Chart Patterns](./chart-patterns.md) |
+| 9 | `CALCULATE_WEEKLY_SUPPORT_RESISTANCE` | `SupportResistanceCalculator` | `WEEKLY` | [Support & Resistance](./support-resistance.md) |
+| 10 | `CALCULATE_WEEKLY_CANDLESTICK_PATTERN` | `CandlestickPatternCalculator` | `WEEKLY` | [Candlestick Patterns](./candlestick-patterns.md) |
+| 11 | `CALCULATE_WEEKLY_INDICATOR` | `IndicatorCalculator` | `WEEKLY` | [Technical Indicators](./indicators.md) |
+| 12 | `CALCULATE_WEEKLY_CHART_PATTERN` | `ChartPatternCalculator` | `WEEKLY` | [Chart Patterns](./chart-patterns.md) |
+| 13 | `CALCULATE_TRADE_DECISION` | `TradeDecisionCalculator` | `null` (Multi-TF → Daily) | [Trade Decisions](./trade-decisions.md) |
 
 ### Downstream Consumers
 All persisted analytics tables are served read-only by the `com.alphaflow.api` REST layer (`PriceController`, `SupportResistanceController`, `CandlestickPatternController`, `IndicatorController`, `ChartPatternController`, `TradeDecisionController`, `TickerController`, and `TickerResetController`).
@@ -61,6 +63,7 @@ All persisted analytics tables are served read-only by the `com.alphaflow.api` R
 - **Metadata tables (`GenerationType.IDENTITY`):** `tickers` (`Ticker`), `indicator_definitions` (`IndicatorDefinition`).
 - **High-volume analytical tables (`GenerationType.SEQUENCE`, `INCREMENT BY 50`):**
   - `daily_prices`, `weekly_prices`
+  - `daily_market_structures`, `weekly_market_structures`
   - `daily_support_resistances`, `weekly_support_resistances`
   - `daily_candlestick_patterns`, `weekly_candlestick_patterns`
   - `daily_indicators`, `weekly_indicators`
@@ -81,10 +84,10 @@ $$
 Each accepted run constructs a distinct `JobInstance` using `runTimestamp = System.currentTimeMillis()` in `JobParametersBuilder`. The `running` flag is always released in a `finally` block.
 
 ### 3.2 Fail-Safe Step Chaining
-`PipelineConfig.buildJob(...)` orders steps deterministically using a `TreeMap<Integer, Step>` keyed `1..11` and chains every transition unconditionally:
+`PipelineConfig.buildJob(...)` orders steps deterministically using a `TreeMap<Integer, Step>` keyed `1..13` and chains every transition unconditionally:
 
 ```text
-flow(step_1).on("*").to(step_2).on("*").to(step_3)...on("*").to(step_11).end().build()
+flow(step_1).on("*").to(step_2).on("*").to(step_3)...on("*").to(step_13).end().build()
 ```
 
 Because `.on("*")` matches any `ExitStatus` (including `FAILED`), an unhandled exception inside any tasklet logs the error and marks that step `FAILED`, while all downstream steps continue to execute.

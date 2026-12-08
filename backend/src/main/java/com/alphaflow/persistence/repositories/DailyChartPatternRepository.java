@@ -45,8 +45,6 @@ public interface DailyChartPatternRepository extends JpaRepository<DailyChartPat
       """)
   List<Ticker> findTickersWithPendingDailyChartPatterns();
 
-  List<DailyChartPattern> findByTickerAndPriceDate(Ticker ticker, LocalDate priceDate);
-
   Page<DailyChartPattern> findByTickerAndPriceDateAndStatusInOrderByEndDateDesc(
       Ticker ticker,
       LocalDate priceDate,

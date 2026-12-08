@@ -3,8 +3,8 @@ package com.alphaflow.engine.structure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.alphaflow.engine.structure.dtos.SwingPoint;
-import com.alphaflow.engine.structure.enums.DowTrend;
-import com.alphaflow.engine.structure.enums.SwingType;
+import com.alphaflow.persistence.enums.DowTrend;
+import com.alphaflow.persistence.enums.SwingType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,12 +15,9 @@ class DowTrendClassifierTest {
   private final DowTrendClassifier classifier = new DowTrendClassifier();
 
   private SwingPoint swing(int barIndex, String price, SwingType type) {
+    LocalDate date = LocalDate.of(2026, 1, 1).plusDays(barIndex);
     return new SwingPoint(
-        barIndex,
-        LocalDate.of(2026, 1, 1).plusDays(barIndex),
-        new BigDecimal(price),
-        type,
-        new BigDecimal("2.0000"));
+        barIndex, date, new BigDecimal(price), type, new BigDecimal("2.0000"), date.plusDays(1));
   }
 
   @Test

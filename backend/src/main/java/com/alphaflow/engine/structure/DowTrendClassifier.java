@@ -1,8 +1,8 @@
 package com.alphaflow.engine.structure;
 
 import com.alphaflow.engine.structure.dtos.SwingPoint;
-import com.alphaflow.engine.structure.enums.DowTrend;
-import com.alphaflow.engine.structure.enums.SwingType;
+import com.alphaflow.persistence.enums.DowTrend;
+import com.alphaflow.persistence.enums.SwingType;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Component;

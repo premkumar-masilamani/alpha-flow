@@ -12,6 +12,7 @@ import com.alphaflow.common.enums.Timeframe;
 import com.alphaflow.engine.calculators.CandlestickPatternCalculator;
 import com.alphaflow.engine.calculators.ChartPatternCalculator;
 import com.alphaflow.engine.calculators.IndicatorCalculator;
+import com.alphaflow.engine.calculators.MarketStructureCalculator;
 import com.alphaflow.engine.calculators.SupportResistanceCalculator;
 import com.alphaflow.engine.calculators.TradeDecisionCalculator;
 import com.alphaflow.engine.calculators.WeeklyPriceCalculator;
@@ -39,6 +40,7 @@ class PipelineConfigTest {
 
   private YahooFinanceDownloader yahooFinanceDownloader;
   private WeeklyPriceCalculator weeklyPriceCalculator;
+  private MarketStructureCalculator marketStructureCalculator;
   private SupportResistanceCalculator supportResistanceCalculator;
   private CandlestickPatternCalculator candlestickPatternCalculator;
   private IndicatorCalculator indicatorCalculator;
@@ -52,6 +54,7 @@ class PipelineConfigTest {
   void setUp() throws Exception {
     yahooFinanceDownloader = mock(YahooFinanceDownloader.class);
     weeklyPriceCalculator = mock(WeeklyPriceCalculator.class);
+    marketStructureCalculator = mock(MarketStructureCalculator.class);
     supportResistanceCalculator = mock(SupportResistanceCalculator.class);
     candlestickPatternCalculator = mock(CandlestickPatternCalculator.class);
     indicatorCalculator = mock(IndicatorCalculator.class);
@@ -62,6 +65,7 @@ class PipelineConfigTest {
         new PipelineConfig(
             yahooFinanceDownloader,
             weeklyPriceCalculator,
+            marketStructureCalculator,
             supportResistanceCalculator,
             candlestickPatternCalculator,
             indicatorCalculator,
@@ -78,6 +82,7 @@ class PipelineConfigTest {
   void testStepBeansCreationAndGetters() {
     assertNotNull(pipelineConfig.getYahooFinanceDownloader());
     assertNotNull(pipelineConfig.getWeeklyPriceCalculator());
+    assertNotNull(pipelineConfig.getMarketStructureCalculator());
     assertNotNull(pipelineConfig.getSupportResistanceCalculator());
     assertNotNull(pipelineConfig.getCandlestickPatternCalculator());
     assertNotNull(pipelineConfig.getIndicatorCalculator());
@@ -88,45 +93,53 @@ class PipelineConfigTest {
     Step step1 = pipelineConfig.downloadDailyPriceStep(jobRepository);
     assertEquals(PipelineConfig.STEP_DOWNLOAD_DAILY_PRICE, step1.getName());
 
-    Step step2 = pipelineConfig.calculateDailySupportResistanceStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_SUPPORT_RESISTANCE, step2.getName());
+    Step step2 = pipelineConfig.calculateDailyMarketStructureStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_MARKET_STRUCTURE, step2.getName());
 
-    Step step3 = pipelineConfig.calculateDailyCandlestickPatternStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_CANDLESTICK_PATTERN, step3.getName());
+    Step step3 = pipelineConfig.calculateDailySupportResistanceStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_SUPPORT_RESISTANCE, step3.getName());
 
-    Step step4 = pipelineConfig.calculateDailyIndicatorStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_INDICATOR, step4.getName());
+    Step step4 = pipelineConfig.calculateDailyCandlestickPatternStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_CANDLESTICK_PATTERN, step4.getName());
 
-    Step step5 = pipelineConfig.calculateDailyChartPatternStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_CHART_PATTERN, step5.getName());
+    Step step5 = pipelineConfig.calculateDailyIndicatorStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_INDICATOR, step5.getName());
 
-    Step step6 = pipelineConfig.calculateWeeklyPriceStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_PRICE, step6.getName());
+    Step step6 = pipelineConfig.calculateDailyChartPatternStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_DAILY_CHART_PATTERN, step6.getName());
 
-    Step step7 = pipelineConfig.calculateWeeklySupportResistanceStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_SUPPORT_RESISTANCE, step7.getName());
+    Step step7 = pipelineConfig.calculateWeeklyPriceStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_PRICE, step7.getName());
 
-    Step step8 = pipelineConfig.calculateWeeklyCandlestickPatternStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_CANDLESTICK_PATTERN, step8.getName());
+    Step step8 = pipelineConfig.calculateWeeklyMarketStructureStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_MARKET_STRUCTURE, step8.getName());
 
-    Step step9 = pipelineConfig.calculateWeeklyIndicatorStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_INDICATOR, step9.getName());
+    Step step9 = pipelineConfig.calculateWeeklySupportResistanceStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_SUPPORT_RESISTANCE, step9.getName());
 
-    Step step10 = pipelineConfig.calculateWeeklyChartPatternStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_CHART_PATTERN, step10.getName());
+    Step step10 = pipelineConfig.calculateWeeklyCandlestickPatternStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_CANDLESTICK_PATTERN, step10.getName());
 
-    Step step11 = pipelineConfig.calculateTradeDecisionStep(jobRepository);
-    assertEquals(PipelineConfig.STEP_CALCULATE_TRADE_DECISION, step11.getName());
+    Step step11 = pipelineConfig.calculateWeeklyIndicatorStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_INDICATOR, step11.getName());
+
+    Step step12 = pipelineConfig.calculateWeeklyChartPatternStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_WEEKLY_CHART_PATTERN, step12.getName());
+
+    Step step13 = pipelineConfig.calculateTradeDecisionStep(jobRepository);
+    assertEquals(PipelineConfig.STEP_CALCULATE_TRADE_DECISION, step13.getName());
   }
 
   @Test
   void testDailyPipelineJobExecutesAllConfiguredStepsInOrder() throws Exception {
     when(yahooFinanceDownloader.shouldRun(null)).thenReturn(true);
+    when(marketStructureCalculator.shouldRun(Timeframe.DAILY)).thenReturn(true);
     when(supportResistanceCalculator.shouldRun(Timeframe.DAILY)).thenReturn(true);
     when(candlestickPatternCalculator.shouldRun(Timeframe.DAILY)).thenReturn(true);
     when(indicatorCalculator.shouldRun(Timeframe.DAILY)).thenReturn(true);
     when(chartPatternCalculator.shouldRun(Timeframe.DAILY)).thenReturn(true);
     when(weeklyPriceCalculator.shouldRun(null)).thenReturn(true);
+    when(marketStructureCalculator.shouldRun(Timeframe.WEEKLY)).thenReturn(true);
     when(supportResistanceCalculator.shouldRun(Timeframe.WEEKLY)).thenReturn(true);
     when(candlestickPatternCalculator.shouldRun(Timeframe.WEEKLY)).thenReturn(true);
     when(indicatorCalculator.shouldRun(Timeframe.WEEKLY)).thenReturn(true);
@@ -134,16 +147,18 @@ class PipelineConfigTest {
     when(tradeDecisionCalculator.shouldRun(null)).thenReturn(true);
 
     Step step1 = pipelineConfig.downloadDailyPriceStep(jobRepository);
-    Step step2 = pipelineConfig.calculateDailySupportResistanceStep(jobRepository);
-    Step step3 = pipelineConfig.calculateDailyCandlestickPatternStep(jobRepository);
-    Step step4 = pipelineConfig.calculateDailyIndicatorStep(jobRepository);
-    Step step5 = pipelineConfig.calculateDailyChartPatternStep(jobRepository);
-    Step step6 = pipelineConfig.calculateWeeklyPriceStep(jobRepository);
-    Step step7 = pipelineConfig.calculateWeeklySupportResistanceStep(jobRepository);
-    Step step8 = pipelineConfig.calculateWeeklyCandlestickPatternStep(jobRepository);
-    Step step9 = pipelineConfig.calculateWeeklyIndicatorStep(jobRepository);
-    Step step10 = pipelineConfig.calculateWeeklyChartPatternStep(jobRepository);
-    Step step11 = pipelineConfig.calculateTradeDecisionStep(jobRepository);
+    Step step2 = pipelineConfig.calculateDailyMarketStructureStep(jobRepository);
+    Step step3 = pipelineConfig.calculateDailySupportResistanceStep(jobRepository);
+    Step step4 = pipelineConfig.calculateDailyCandlestickPatternStep(jobRepository);
+    Step step5 = pipelineConfig.calculateDailyIndicatorStep(jobRepository);
+    Step step6 = pipelineConfig.calculateDailyChartPatternStep(jobRepository);
+    Step step7 = pipelineConfig.calculateWeeklyPriceStep(jobRepository);
+    Step step8 = pipelineConfig.calculateWeeklyMarketStructureStep(jobRepository);
+    Step step9 = pipelineConfig.calculateWeeklySupportResistanceStep(jobRepository);
+    Step step10 = pipelineConfig.calculateWeeklyCandlestickPatternStep(jobRepository);
+    Step step11 = pipelineConfig.calculateWeeklyIndicatorStep(jobRepository);
+    Step step12 = pipelineConfig.calculateWeeklyChartPatternStep(jobRepository);
+    Step step13 = pipelineConfig.calculateTradeDecisionStep(jobRepository);
 
     Job dailyJob =
         pipelineConfig.dailyPipelineJob(
@@ -158,7 +173,9 @@ class PipelineConfigTest {
             step8,
             step9,
             step10,
-            step11);
+            step11,
+            step12,
+            step13);
 
     JobParameters params =
         new JobParametersBuilder().addLong("runTimestamp", 1000L).toJobParameters();
@@ -167,11 +184,12 @@ class PipelineConfigTest {
 
     assertEquals(BatchStatus.COMPLETED, execution.getStatus());
     assertEquals(PipelineConfig.DAILY_PIPELINE_JOB, execution.getJobInstance().getJobName());
-    assertEquals(11, execution.getStepExecutions().size());
+    assertEquals(13, execution.getStepExecutions().size());
 
     InOrder inOrder =
         inOrder(
             yahooFinanceDownloader,
+            marketStructureCalculator,
             supportResistanceCalculator,
             candlestickPatternCalculator,
             indicatorCalculator,
@@ -179,11 +197,13 @@ class PipelineConfigTest {
             weeklyPriceCalculator,
             tradeDecisionCalculator);
     inOrder.verify(yahooFinanceDownloader).execute(null);
+    inOrder.verify(marketStructureCalculator).execute(Timeframe.DAILY);
     inOrder.verify(supportResistanceCalculator).execute(Timeframe.DAILY);
     inOrder.verify(candlestickPatternCalculator).execute(Timeframe.DAILY);
     inOrder.verify(indicatorCalculator).execute(Timeframe.DAILY);
     inOrder.verify(chartPatternCalculator).execute(Timeframe.DAILY);
     inOrder.verify(weeklyPriceCalculator).execute(null);
+    inOrder.verify(marketStructureCalculator).execute(Timeframe.WEEKLY);
     inOrder.verify(supportResistanceCalculator).execute(Timeframe.WEEKLY);
     inOrder.verify(candlestickPatternCalculator).execute(Timeframe.WEEKLY);
     inOrder.verify(indicatorCalculator).execute(Timeframe.WEEKLY);
