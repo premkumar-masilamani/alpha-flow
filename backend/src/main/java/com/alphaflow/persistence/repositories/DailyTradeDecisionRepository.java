@@ -3,10 +3,6 @@ package com.alphaflow.persistence.repositories;
 import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.Ticker;
-import java.time.DayOfWeek;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,20 +30,9 @@ public interface DailyTradeDecisionRepository extends JpaRepository<DailyTradeDe
           NOT EXISTS (SELECT 1 FROM DailyTradeDecision dtd WHERE dtd.ticker = tk)
           OR (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) <
              (SELECT MAX(di.priceDate) FROM DailyIndicator di WHERE di.ticker = tk)
-          OR (:isTradingWeekday = true AND (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) >= :currentWeekMonday)
         )
       """)
-  boolean hasPendingTradeDecisions(
-      @Param("currentWeekMonday") LocalDate currentWeekMonday,
-      @Param("isTradingWeekday") boolean isTradingWeekday);
-
-  default boolean hasPendingTradeDecisions() {
-    LocalDate today = LocalDate.now(ZoneOffset.UTC);
-    DayOfWeek dayOfWeek = today.getDayOfWeek();
-    boolean isTradingWeekday = dayOfWeek != DayOfWeek.SATURDAY && dayOfWeek != DayOfWeek.SUNDAY;
-    LocalDate currentWeekMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-    return hasPendingTradeDecisions(currentWeekMonday, isTradingWeekday);
-  }
+  boolean hasPendingTradeDecisions();
 
   @Query(
       """
@@ -61,20 +46,9 @@ public interface DailyTradeDecisionRepository extends JpaRepository<DailyTradeDe
           NOT EXISTS (SELECT 1 FROM DailyTradeDecision dtd WHERE dtd.ticker = tk)
           OR (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) <
              (SELECT MAX(di.priceDate) FROM DailyIndicator di WHERE di.ticker = tk)
-          OR (:isTradingWeekday = true AND (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) >= :currentWeekMonday)
         )
       """)
-  List<Ticker> findTickersWithPendingTradeDecisions(
-      @Param("currentWeekMonday") LocalDate currentWeekMonday,
-      @Param("isTradingWeekday") boolean isTradingWeekday);
-
-  default List<Ticker> findTickersWithPendingTradeDecisions() {
-    LocalDate today = LocalDate.now(ZoneOffset.UTC);
-    DayOfWeek dayOfWeek = today.getDayOfWeek();
-    boolean isTradingWeekday = dayOfWeek != DayOfWeek.SATURDAY && dayOfWeek != DayOfWeek.SUNDAY;
-    LocalDate currentWeekMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-    return findTickersWithPendingTradeDecisions(currentWeekMonday, isTradingWeekday);
-  }
+  List<Ticker> findTickersWithPendingTradeDecisions();
 
   Optional<DailyTradeDecision> findTopByTickerOrderByPriceDateDesc(Ticker ticker);
 

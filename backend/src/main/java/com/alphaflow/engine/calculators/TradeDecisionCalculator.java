@@ -24,10 +24,7 @@ import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -98,11 +95,10 @@ public class TradeDecisionCalculator implements PipelineJob {
     List<Ticker> pendingTickers =
         dailyTradeDecisionRepository.findTickersWithPendingTradeDecisions();
     TradeDecisionCalculator proxy = (self != null) ? self : this;
-    LocalDate today = LocalDate.now(ZoneOffset.UTC);
 
     for (Ticker ticker : pendingTickers) {
       try {
-        proxy.computeTradeDecisionsForTicker(ticker, today);
+        proxy.computeTradeDecisionsForTicker(ticker);
       } catch (RuntimeException exception) {
         log.error(
             "Failed to compute trade decisions for ticker {}: {}",
@@ -114,7 +110,7 @@ public class TradeDecisionCalculator implements PipelineJob {
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void computeTradeDecisionsForTicker(Ticker ticker, LocalDate today) {
+  public void computeTradeDecisionsForTicker(Ticker ticker) {
     IndicatorDefinition macdDef =
         indicatorDefinitions.getUniqueDefinition(IndicatorType.MACD, PriceSource.CLOSE);
     IndicatorDefinition stochasticDef =
@@ -155,14 +151,6 @@ public class TradeDecisionCalculator implements PipelineJob {
             weeklyFromDate);
 
     List<DailyTradeDecision> decisionsToSave = new ArrayList<>();
-
-    if (latestDecision != null) {
-      LocalDate latestWeekMonday =
-          lastComputedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-      if (PipelineGating.isInProgressTradingWeek(latestWeekMonday, today)) {
-        refreshInProgressDecision(latestDecision, oscillatorBands, series, decisionsToSave);
-      }
-    }
 
     NavigableSet<LocalDate> candidateDates =
         (lastComputedDate != null)
@@ -271,26 +259,6 @@ public class TradeDecisionCalculator implements PipelineJob {
         dailyCandlesByDate);
   }
 
-  private void refreshInProgressDecision(
-      DailyTradeDecision latestDecision,
-      OscillatorBands oscillatorBands,
-      TradeDecisionSeriesBundle series,
-      List<DailyTradeDecision> decisionsToSave) {
-    TradeDecisionContext context =
-        TradeDecisionContextBuilder.buildContext(
-            latestDecision.getPriceDate(), oscillatorBands, series);
-    Optional<TradeDecisionEvaluation> evaluation = tradeDecisionEvaluator.evaluate(context);
-    if (evaluation.isPresent()) {
-      List<TradeRuleDetail> updatedDetails = toRuleDetails(evaluation.get());
-      if (latestDecision.getDecision() != evaluation.get().decision()
-          || hasRuleDetailsChanged(latestDecision.getRuleDetails(), updatedDetails)) {
-        latestDecision.setDecision(evaluation.get().decision());
-        latestDecision.setRuleDetails(updatedDetails);
-        decisionsToSave.add(latestDecision);
-      }
-    }
-  }
-
   private List<TradeRuleDetail> toRuleDetails(TradeDecisionEvaluation evaluation) {
     return evaluation.ruleResults().stream()
         .map(
@@ -301,37 +269,5 @@ public class TradeDecisionCalculator implements PipelineJob {
                     ruleResult.condition(),
                     ruleResult.values()))
         .toList();
-  }
-
-  private boolean hasRuleDetailsChanged(
-      List<TradeRuleDetail> existing, List<TradeRuleDetail> updated) {
-    if (existing.size() != updated.size()) {
-      return true;
-    }
-    for (int i = 0; i < existing.size(); i++) {
-      TradeRuleDetail oldDetail = existing.get(i);
-      TradeRuleDetail newDetail = updated.get(i);
-      if (!oldDetail.ruleName().equals(newDetail.ruleName())
-          || oldDetail.action() != newDetail.action()
-          || !Objects.equals(oldDetail.condition(), newDetail.condition())
-          || hasValuesChanged(oldDetail.values(), newDetail.values())) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private boolean hasValuesChanged(
-      Map<String, BigDecimal> existing, Map<String, BigDecimal> updated) {
-    if (existing.size() != updated.size()) {
-      return true;
-    }
-    for (Map.Entry<String, BigDecimal> entry : updated.entrySet()) {
-      BigDecimal existingVal = existing.get(entry.getKey());
-      if (existingVal == null || existingVal.compareTo(entry.getValue()) != 0) {
-        return true;
-      }
-    }
-    return false;
   }
 }
