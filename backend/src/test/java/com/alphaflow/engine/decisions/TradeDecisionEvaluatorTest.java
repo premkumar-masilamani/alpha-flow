@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.common.enums.TradeRuleCondition;
+import com.alphaflow.engine.decisions.traderules.TradeRule;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;

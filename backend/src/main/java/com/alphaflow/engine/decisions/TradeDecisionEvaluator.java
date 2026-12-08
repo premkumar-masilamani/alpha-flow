@@ -1,6 +1,7 @@
 package com.alphaflow.engine.decisions;
 
 import com.alphaflow.common.enums.TradeAction;
+import com.alphaflow.engine.decisions.traderules.TradeRule;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

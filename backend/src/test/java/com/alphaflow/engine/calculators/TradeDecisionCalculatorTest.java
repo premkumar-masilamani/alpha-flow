@@ -20,7 +20,7 @@ import com.alphaflow.engine.decisions.TradeDecisionContext;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
 import com.alphaflow.engine.decisions.TradeRuleResult;
-import com.alphaflow.engine.decisions.WeeklyMacdTradeRule;
+import com.alphaflow.engine.decisions.traderules.WeeklyMacdTradeRule;
 import com.alphaflow.persistence.entities.DailyIndicator;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.DailyTradeDecision;

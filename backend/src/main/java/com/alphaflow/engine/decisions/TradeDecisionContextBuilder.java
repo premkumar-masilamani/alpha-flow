@@ -1,5 +1,10 @@
 package com.alphaflow.engine.decisions;
 
+import com.alphaflow.engine.decisions.traderules.DailyEmaAlignmentTradeRule;
+import com.alphaflow.engine.decisions.traderules.DailyRsiTradeRule;
+import com.alphaflow.engine.decisions.traderules.DailyStochasticTradeRule;
+import com.alphaflow.engine.decisions.traderules.DailyVolumeTradeRule;
+import com.alphaflow.engine.decisions.traderules.WeeklyMacdTradeRule;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;

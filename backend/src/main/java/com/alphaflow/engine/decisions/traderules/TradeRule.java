@@ -1,4 +1,7 @@
-package com.alphaflow.engine.decisions;
+package com.alphaflow.engine.decisions.traderules;
+
+import com.alphaflow.engine.decisions.TradeDecisionContext;
+import com.alphaflow.engine.decisions.TradeRuleResult;
 
 /** Pluggable strategy interface for an individual trade decision criterion. */
 @FunctionalInterface

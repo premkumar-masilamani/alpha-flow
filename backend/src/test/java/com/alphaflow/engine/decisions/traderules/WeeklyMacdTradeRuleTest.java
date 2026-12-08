@@ -1,4 +1,4 @@
-package com.alphaflow.engine.decisions;
+package com.alphaflow.engine.decisions.traderules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -8,6 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.alphaflow.common.enums.TradeAction;
 import com.alphaflow.common.enums.TradeRuleCondition;
 import com.alphaflow.common.enums.TradeRuleValueKey;
+import com.alphaflow.engine.decisions.EmaSeriesWindow;
+import com.alphaflow.engine.decisions.OscillatorBands;
+import com.alphaflow.engine.decisions.TradeDecisionContext;
+import com.alphaflow.engine.decisions.TradeRuleResult;
 import com.alphaflow.persistence.enums.IndicatorValueKey;
 import java.math.BigDecimal;
 import java.time.LocalDate;
