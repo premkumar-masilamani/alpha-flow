@@ -145,7 +145,7 @@ describe('TradeDecisionCard Component', () => {
         expect(rightTable).toHaveTextContent('Candlestick Pattern · Daily');
         expect(rightTable).toHaveTextContent('Positive Crossover');
         expect(rightTable).toHaveTextContent('Green Heavy');
-        expect(rightTable).toHaveTextContent('Bullish Engulfing');
+        expect(rightTable).toHaveTextContent('Bullish Reversal');
         expect(rightTable).not.toHaveTextContent('Previous');
 
         // EMA mini-table lists Price (107.25) sorted descending among EMA 5 (110.50), EMA 13 (105.10), EMA 26 (100.25)
@@ -166,11 +166,11 @@ describe('TradeDecisionCard Component', () => {
         expect(volumeTable).toHaveTextContent('1,600,000');
         expect(volumeTable).not.toHaveTextContent('1,400,000');
 
-        // Candlestick renders setup name and pattern type without an OHLC values table
+        // Candlestick renders pattern name in Values and pattern type in Setup without an OHLC table
         expect(screen.queryByTestId('rule-values-table-DAILY_CANDLESTICK')).not.toBeInTheDocument();
         const candlestickSummary = screen.getByTestId('rule-values-summary-DAILY_CANDLESTICK');
         expect(candlestickSummary).toHaveTextContent('Engulfing Pattern');
-        expect(candlestickSummary).toHaveTextContent('Bullish Reversal');
+        expect(candlestickSummary).not.toHaveTextContent('Bullish Reversal');
     });
 
     it('renders loading, empty, and error states gracefully', () => {

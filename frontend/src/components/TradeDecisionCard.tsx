@@ -262,34 +262,18 @@ const RulesTableBlock: React.FC<RulesTableBlockProps> = ({
                             </td>
                             <td className="py-2 px-3">
                                 {isCandlestickRule ? (
-                                    <div
+                                    <span
                                         data-testid={`rule-values-summary-${rule.ruleName}`}
-                                        className="flex flex-col gap-0.5"
+                                        className={
+                                            candlestickDetails
+                                                ? 'font-semibold text-slate-200 whitespace-nowrap'
+                                                : 'text-slate-500'
+                                        }
                                     >
-                                        {candlestickDetails ? (
-                                            <>
-                                                <span className="font-semibold text-slate-200">
-                                                    {candlestickDetails.title.replace(
-                                                        /\s*\(\d+\)$/,
-                                                        ''
-                                                    )}
-                                                </span>
-                                                <span
-                                                    className={`text-[11px] font-medium ${
-                                                        candlestickDetails.group.startsWith(
-                                                            'bullish'
-                                                        )
-                                                            ? 'text-emerald-400'
-                                                            : 'text-rose-400'
-                                                    }`}
-                                                >
-                                                    {candlestickDetails.groupName}
-                                                </span>
-                                            </>
-                                        ) : (
-                                            <span className="text-slate-500">—</span>
-                                        )}
-                                    </div>
+                                        {candlestickDetails
+                                            ? candlestickDetails.title.replace(/\s*\(\d+\)$/, '')
+                                            : '—'}
+                                    </span>
                                 ) : (
                                     <table
                                         data-testid={`rule-values-table-${rule.ruleName}`}
@@ -350,7 +334,9 @@ const RulesTableBlock: React.FC<RulesTableBlockProps> = ({
                                 )}
                             </td>
                             <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
-                                {formatCondition(rule.condition)}
+                                {isCandlestickRule
+                                    ? candlestickDetails?.groupName ?? '—'
+                                    : formatCondition(rule.condition)}
                             </td>
                             <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <span
