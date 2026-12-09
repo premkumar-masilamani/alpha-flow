@@ -2,15 +2,17 @@
 
 ## 1. Purpose & Role in Pipeline
 
-The Trade Decision stage synthesizes multi-timeframe indicator signals and daily volume confirmation into an actionable daily `BUY`, `SELL`, or `HOLD` verdict with an accompanying conviction level (`HIGH`, `CAUTIOUS`, or `null` / N/A):
+The Trade Decision stage synthesizes multi-timeframe indicator signals, daily candlestick patterns, and daily volume confirmation into an actionable daily `BUY`, `SELL`, or `HOLD` verdict with an accompanying conviction level (`HIGH`, `CAUTIOUS`, or `null` / N/A):
 
-- **Step 11 (`CALCULATE_TRADE_DECISION` — `TradeDecisionCalculator`):** Runs as the terminal step of `dailyPipelineJob` after all Daily (Steps 1–5) and Weekly (Steps 6–10) analytics have completed. Evaluates **4 strict-consensus `SIGNAL` rules** (Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA Alignment) plus **1 `CONFIRMATION` rule** (Daily Volume vs. 20-day Volume SMA) and persists immutable daily snapshots into `daily_trade_decisions` with full per-rule JSONB audit trails (`rule_details`).
+- **Step 13 (`CALCULATE_TRADE_DECISION` — `TradeDecisionCalculator`):** Runs as the terminal step of `dailyPipelineJob` after all Daily and Weekly analytics have completed. Evaluates **5 strict-consensus `SIGNAL` rules** (Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA Alignment, Daily Candlestick Pattern) plus **1 `CONFIRMATION` rule** (Daily Volume vs. 20-day Volume SMA) and persists immutable daily snapshots into `daily_trade_decisions` with full per-rule JSONB audit trails (`rule_details`).
 
 ### Upstream & Downstream Dependencies
 - **Upstream:**
-  - `daily_prices` (Step 1) — `DailyCandleSnapshot(open, close, volume)` for volume direction & magnitude.
-  - `daily_indicators` (Step 4) — `STOCHASTIC(14,3,3)`, `RSI(14)`, `EMA(5, 13, 26)`, `SMA(VOLUME, 20)`.
-  - `weekly_indicators` (Step 9) — `MACD(12, 26, 9)` aligned to each evaluation date's Monday week anchor.
+  - `daily_prices` (Step 1) — `DailyCandleSnapshot(open, high, low, close, volume)` for volume direction, OHLC breakdown, and candlestick context.
+  - `daily_market_structures` (Step 2) — persisted point-in-time `DowTrend` (`UPTREND`, `DOWNTREND`, `SIDEWAYS`) for Bottom/Top candlestick gating.
+  - `daily_candlestick_patterns` (Step 4) — persisted daily `CandlestickPattern` detections.
+  - `daily_indicators` (Step 5) — `STOCHASTIC(14,3,3)`, `RSI(14)`, `EMA(5, 13, 26)`, `SMA(VOLUME, 20)`.
+  - `weekly_indicators` (Step 11) — `MACD(12, 26, 9)` aligned to each evaluation date's Monday week anchor.
   - `indicator_definitions` — dynamically resolved via `IndicatorDefinitions` (including `upperBand` / `lowerBand` oscillator thresholds).
 - **Downstream:**
   - `GET /api/tickers/{symbol}/trade-decisions?page=0&size=250` (`TradeDecisionController` → `TradeDecisionService`, pure DB read-only).
@@ -27,7 +29,7 @@ The Trade Decision stage synthesizes multi-timeframe indicator signals and daily
 | Context Builder | `com.alphaflow.engine.decisions.TradeDecisionContextBuilder` | Resolves `OscillatorBands` and aligns daily/weekly indicator tails per `evaluationDate` |
 | Rule Aggregator | `com.alphaflow.engine.decisions.TradeDecisionEvaluator` | Executes all `TradeRule`s in `@Order` sequence; enforces strict `SIGNAL` consensus and `CONFIRMATION` conviction |
 | Rule Contract | `com.alphaflow.engine.decisions.traderules.TradeRule` | `@FunctionalInterface` (`evaluate(TradeDecisionContext)`, default `TradeRuleCategory.SIGNAL`) |
-| Signal Rules (`@Order(1..4)`) | `WeeklyMacdTradeRule`, `DailyStochasticTradeRule`, `DailyRsiTradeRule`, `DailyEmaAlignmentTradeRule` | Four mandatory consensus `SIGNAL` rules |
+| Signal Rules (`@Order(1..4, 6)`) | `WeeklyMacdTradeRule`, `DailyStochasticTradeRule`, `DailyRsiTradeRule`, `DailyEmaAlignmentTradeRule`, `DailyCandlestickTradeRule` | Five mandatory consensus `SIGNAL` rules |
 | Confirmation Rule (`@Order(5)`) | `DailyVolumeTradeRule` | `TradeRuleCategory.CONFIRMATION` conviction modifier |
 | Definition Cache | `com.alphaflow.engine.calculators.cache.IndicatorDefinitions` | `getUniqueDefinition(...)`, `getDefinitionsSortedByPeriod(..., 3)` |
 | Internal Models | `TradeDecisionContext`, `TradeDecisionEvaluation`, `TradeDecisionSeriesBundle`, `TradeRuleResult`, `DailyCandleSnapshot`, `EmaSeriesWindow`, `OscillatorBands` | Immutable evaluation records |
@@ -52,13 +54,13 @@ The Trade Decision stage synthesizes multi-timeframe indicator signals and daily
 ## 3. Mathematical / Algorithmic Logic
 
 ### 3.1 Context Alignment & Incremental Immutability
-1. **Existential Gating (`hasPendingTradeDecisions`):** Returns `true` iff any active, non-stale ticker (`isActive = true AND isStale = false`) has at least one `DailyIndicator` and one `WeeklyIndicator`, AND either has no `DailyTradeDecision` rows or `MAX(dtd.priceDate) < MAX(di.priceDate)`.
+1. **Existential Gating (`hasPendingTradeDecisions`):** Returns `true` iff any active, non-stale ticker (`isActive = true AND isStale = false`) has at least one `DailyIndicator`, one `WeeklyIndicator`, and one `DailyMarketStructure`, AND either has no `DailyTradeDecision` rows or `MAX(dtd.priceDate) < MAX(di.priceDate)`.
 2. **Strict Immutability:** `TradeDecisionCalculator` loads `lastComputedDate = findTopByTickerOrderByPriceDateDesc(ticker)` and evaluates only candidate dates strictly after `lastComputedDate` (`dailyStochasticByDate.navigableKeySet().tailSet(lastComputedDate, false)`). Completed daily decisions are never overwritten.
 3. **Multi-Timeframe Alignment (`TradeDecisionContextBuilder.buildContext`):**
    - **Weekly MACD:** Computes `weekMonday = evaluationDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))` and extracts the last `2` weekly MACD rows with `priceDate <= weekMonday` (allowing Monday–Friday daily evaluations to read the current in-progress weekly MACD bar).
    - **Daily Series:** Requires an exact bar at `evaluationDate` (otherwise returns empty list) and extracts the trailing `REQUIRED_BARS` window (`2` for Stochastic/RSI, `4` for Fast/Medium/Slow EMAs, `1` for Volume SMA & Candle).
 
-### 3.2 Individual Rule Specifications (`@Order(1)` – `@Order(5)`)
+### 3.2 Individual Rule Specifications (`@Order(1)` – `@Order(6)`)
 
 | Order | Rule (`RULE_NAME`) | Category | Bars | Exact Conditions & Emitted `TradeRuleCondition` |
 | :---: | :--- | :--- | :---: | :--- |
@@ -67,6 +69,7 @@ The Trade Decision stage synthesizes multi-timeframe indicator signals and daily
 | 3 | `DailyRsiTradeRule` (`DAILY_RSI`) | `SIGNAL` | 2 | Uses `upperBand` (seeded `70`) & `lowerBand` (seeded `30`):<br>1) $\text{rsi} > \text{prevRsi} \land \text{rsi} < U$ → `BUY` (`RSI_UPTICK`); $\text{rsi} > \text{prevRsi} \land \text{rsi} \ge U$ → `HOLD` (`RSI_OVERBOUGHT`)<br>2) $\text{rsi} < \text{prevRsi} \land \text{rsi} > L$ → `SELL` (`RSI_DOWNTICK`); $\text{rsi} < \text{prevRsi} \land \text{rsi} \le L$ → `HOLD` (`RSI_OVERSOLD`)<br>3) $\text{rsi} = \text{prevRsi}$ → `HOLD` (`null`) |
 | 4 | `DailyEmaAlignmentTradeRule` (`DAILY_EMA`) | `SIGNAL` | 4 | Let $G \iff \text{fast} > \text{med} > \text{slow}$ and $D \iff \text{fast} < \text{med} < \text{slow}$.<br>Let $\text{PCO}$ hold if $\text{fast}_{\text{cur}} > x_{\text{cur}}$ and $\exists i \in \{1,2,3\}: \text{fast}_{i-1} \le x_{i-1} \land \text{fast}_i > x_i$ for $x \in \{\text{med}, \text{slow}\}$; $\text{NCO}$ symmetrically.<br>1) $(G \lor \text{PCO}) \land \neg(D \lor \text{NCO})$ → `BUY` (`EMA_GOLDEN_CROSSOVER` if $G$, else `EMA_POSITIVE_CROSSOVER`)<br>2) $(D \lor \text{NCO}) \land \neg(G \lor \text{PCO})$ → `SELL` (`EMA_DEATH_CROSSOVER` if $D$, else `EMA_NEGATIVE_CROSSOVER`)<br>3) Otherwise (neither or conflicting) → `HOLD` (`null`) |
 | 5 | `DailyVolumeTradeRule` (`DAILY_VOLUME`) | `CONFIRMATION` | 1 | 1) $\text{vol} \le 0$ → `notApplicable` (`action = null`, `sufficientData = true`)<br>2) $\text{vol} > \text{volSma} \land C > O$ → `BUY` (`VOLUME_GREEN_HEAVY`)<br>3) $\text{vol} > \text{volSma} \land C < O$ → `SELL` (`VOLUME_RED_HEAVY`)<br>4) Otherwise ($\text{vol} \le \text{volSma}$ or $C = O$) → `HOLD` (`null`) |
+| 6 | `DailyCandlestickTradeRule` (`DAILY_CANDLESTICK`) | `SIGNAL` | 1 | Reads persisted `daily_candlestick_patterns` + `daily_market_structures.trend` (requires OHLC & non-null trend; empty patterns → `HOLD`):<br>1) **Buy setups** (precedence: `MORNING_STAR` > `MORNING_DOJI_STAR` > `BULLISH_ENGULFING` > `PIERCING_LINE` > `BULLISH_HARAMI` [Bottom] > `BULLISH_MARUBOZU` > `HAMMER` [Bottom] > `INVERTED_HAMMER` [Bottom]), where Bottom $\iff \text{trend} = \text{DOWNTREND}$.<br>2) **Sell setups** (precedence: `EVENING_STAR` > `EVENING_DOJI_STAR` > `BEARISH_ENGULFING` > `DARK_CLOUD_COVER` > `HANGING_MAN` [Top] > `BEARISH_HARAMI` [Top] > `BEARISH_MARUBOZU` > `SHOOTING_STAR` [Top]), where Top $\iff \text{trend} = \text{UPTREND}$.<br>3) Conflicting Buy + Sell or zero eligible patterns → `HOLD` (`null`). |
 
 ### 3.3 Strict Consensus & Conviction Synthesis (`TradeDecisionEvaluator`)
 If **any** rule (signal or confirmation) returns `sufficientData = false`, the evaluator returns `Optional.empty()` and skips persisting a decision for that date. Otherwise, over all `SIGNAL` rules $S$ and applicable `CONFIRMATION` rules $C_{\text{app}} = \{r \in C \mid r.\text{action} \neq \text{null}\}$:
@@ -101,12 +104,12 @@ flowchart TD
     LoadPending --> TickerLoop["For each pending ticker (REQUIRES_NEW via self-proxy)"]
     TickerLoop --> Defs["Resolve IndicatorDefinitions: MACD(W), STO, RSI, 3x EMA, SMA(VOL) & OscillatorBands"]
     Defs --> LastDate["Query lastComputedDate = findTopByTickerOrderByPriceDateDesc()"]
-    LastDate --> LoadSeries["Load daily indicators & candles (>= last-30d) and weekly MACD (>= last-12w)"]
+    LastDate --> LoadSeries["Load daily indicators, candles, patterns & trends (>= last-30d) and weekly MACD (>= last-12w)"]
     LoadSeries --> CandDates["Candidate dates = dailyStochasticByDate.tailSet(lastComputedDate, false)"]
     CandDates --> DateLoop["For each evaluationDate"]
-    DateLoop --> BuildCtx["Build TradeDecisionContext (weekly MACD <= weekMonday; exact daily tails)"]
+    DateLoop --> BuildCtx["Build TradeDecisionContext (weekly MACD <= weekMonday; exact daily tails, patterns & trend)"]
     BuildCtx --> Eval["TradeDecisionEvaluator.evaluate(context)"]
-    Eval --> Present{"Optional present (all 5 rules sufficientData)?"}
+    Eval --> Present{"Optional present (all 6 rules sufficientData)?"}
     Present -- Yes --> Collect["Append DailyTradeDecision with rule_details JSONB"]
     Present -- No --> NextDate{"More dates?"}
     Collect --> NextDate

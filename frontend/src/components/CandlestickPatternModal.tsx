@@ -1,6 +1,7 @@
 import React, { useEffect, useCallback } from 'react';
 import { BookOpen, X } from 'lucide-react';
 import CandlestickPatternEncyclopedia from './CandlestickPatternEncyclopedia';
+import { CANDLESTICK_PATTERNS } from '../config/candlestickPatterns';
 
 interface CandlestickPatternModalProps {
     isOpen: boolean;
@@ -62,7 +63,7 @@ const CandlestickPatternModal: React.FC<CandlestickPatternModalProps> = ({
                             Candlestick Patterns Encyclopedia
                         </h2>
                         <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono font-medium">
-                            68 Patterns
+                            {CANDLESTICK_PATTERNS.length} Patterns
                         </span>
                     </div>
                     <div className="flex items-center gap-3">

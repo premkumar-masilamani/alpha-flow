@@ -187,6 +187,8 @@ class DailyEmaAlignmentTradeRuleTest {
         new EmaSeriesWindow(fastBars, mediumBars, slowBars),
         List.of(),
         List.of(),
+        List.of(),
+        null,
         DEFAULT_BANDS);
   }
 

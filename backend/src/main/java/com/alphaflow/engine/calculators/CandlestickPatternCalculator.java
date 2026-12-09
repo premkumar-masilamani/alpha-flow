@@ -294,6 +294,12 @@ public class CandlestickPatternCalculator implements PipelineJob {
       case LONG_WHITE_BODY:
         return curGreen && curBody.compareTo(avgBody.multiply(THRESHOLD_LARGE, MC)) >= 0;
 
+      case BULLISH_MARUBOZU:
+        return curGreen
+            && curBody.compareTo(avgBody) >= 0
+            && upperShadow(cur).compareTo(curBody.multiply(THRESHOLD_TINY, MC)) <= 0
+            && lowerShadow(cur).compareTo(curBody.multiply(THRESHOLD_TINY, MC)) <= 0;
+
       case HAMMER:
         return curBody.compareTo(avgBody.multiply(THRESHOLD_SMALL, MC)) <= 0
             && lowerShadow(cur).compareTo(curBody.multiply(RATIO_HAMMER_SHADOW, MC)) >= 0
@@ -566,6 +572,12 @@ public class CandlestickPatternCalculator implements PipelineJob {
       // B. Bearish Reversals
       case LONG_BLACK_BODY:
         return curRed && curBody.compareTo(avgBody.multiply(THRESHOLD_LARGE, MC)) >= 0;
+
+      case BEARISH_MARUBOZU:
+        return curRed
+            && curBody.compareTo(avgBody) >= 0
+            && upperShadow(cur).compareTo(curBody.multiply(THRESHOLD_TINY, MC)) <= 0
+            && lowerShadow(cur).compareTo(curBody.multiply(THRESHOLD_TINY, MC)) <= 0;
 
       case HANGING_MAN:
         return prev != null

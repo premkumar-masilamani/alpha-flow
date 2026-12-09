@@ -23,6 +23,7 @@ public interface DailyTradeDecisionRepository extends JpaRepository<DailyTradeDe
         AND tk.isStale = false
         AND EXISTS (SELECT 1 FROM DailyIndicator di WHERE di.ticker = tk)
         AND EXISTS (SELECT 1 FROM WeeklyIndicator wi WHERE wi.ticker = tk)
+        AND EXISTS (SELECT 1 FROM DailyMarketStructure dms WHERE dms.ticker = tk)
         AND (
           NOT EXISTS (SELECT 1 FROM DailyTradeDecision dtd WHERE dtd.ticker = tk)
           OR (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) <
@@ -39,6 +40,7 @@ public interface DailyTradeDecisionRepository extends JpaRepository<DailyTradeDe
         AND tk.isStale = false
         AND EXISTS (SELECT 1 FROM DailyIndicator di WHERE di.ticker = tk)
         AND EXISTS (SELECT 1 FROM WeeklyIndicator wi WHERE wi.ticker = tk)
+        AND EXISTS (SELECT 1 FROM DailyMarketStructure dms WHERE dms.ticker = tk)
         AND (
           NOT EXISTS (SELECT 1 FROM DailyTradeDecision dtd WHERE dtd.ticker = tk)
           OR (SELECT MAX(dtd.priceDate) FROM DailyTradeDecision dtd WHERE dtd.ticker = tk) <

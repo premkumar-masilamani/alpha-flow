@@ -3,6 +3,7 @@ package com.alphaflow.persistence.enums;
 public enum CandlestickPattern {
   // A. Bullish Reversals
   LONG_WHITE_BODY("LBD", "Long White Body", PatternSentiment.BULLISH_REVERSAL),
+  BULLISH_MARUBOZU("MRB", "Bullish Marubozu", PatternSentiment.BULLISH_REVERSAL),
   HAMMER("HAM", "Hammer", PatternSentiment.BULLISH_REVERSAL),
   INVERTED_HAMMER("IVH", "Inverted Hammer", PatternSentiment.BULLISH_REVERSAL),
   BULLISH_BELT_HOLD("BTH", "Bullish Belt Hold", PatternSentiment.BULLISH_REVERSAL),
@@ -32,6 +33,7 @@ public enum CandlestickPattern {
 
   // B. Bearish Reversals
   LONG_BLACK_BODY("LBD", "Long Black Body", PatternSentiment.BEARISH_REVERSAL),
+  BEARISH_MARUBOZU("MRB", "Bearish Marubozu", PatternSentiment.BEARISH_REVERSAL),
   HANGING_MAN("HNG", "Hanging Man", PatternSentiment.BEARISH_REVERSAL),
   SHOOTING_STAR("SST", "Shooting Star", PatternSentiment.BEARISH_REVERSAL),
   BEARISH_BELT_HOLD("BTH", "Bearish Belt Hold", PatternSentiment.BEARISH_REVERSAL),

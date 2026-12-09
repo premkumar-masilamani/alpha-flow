@@ -1,5 +1,7 @@
 package com.alphaflow.engine.decisions;
 
+import com.alphaflow.persistence.enums.CandlestickPattern;
+import com.alphaflow.persistence.enums.DowTrend;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -7,7 +9,8 @@ import java.util.Map;
 
 /**
  * Immutable evaluation context carrying chronologically ordered indicator snapshots (oldest to
- * newest), daily candle snapshots, and oscillator band thresholds for a single target trading date.
+ * newest), daily candle snapshots, persisted daily candlestick patterns, persisted Dow trend, and
+ * oscillator band thresholds for a single target trading date.
  */
 public record TradeDecisionContext(
     LocalDate evaluationDate,
@@ -17,6 +20,8 @@ public record TradeDecisionContext(
     EmaSeriesWindow dailyEmaWindow,
     List<Map<String, BigDecimal>> dailyVolumeSmaBars,
     List<DailyCandleSnapshot> dailyCandles,
+    List<CandlestickPattern> dailyCandlestickPatterns,
+    DowTrend dailyTrend,
     OscillatorBands oscillatorBands) {
 
   public TradeDecisionContext {
@@ -25,5 +30,6 @@ public record TradeDecisionContext(
     dailyRsiBars = List.copyOf(dailyRsiBars);
     dailyVolumeSmaBars = List.copyOf(dailyVolumeSmaBars);
     dailyCandles = List.copyOf(dailyCandles);
+    dailyCandlestickPatterns = List.copyOf(dailyCandlestickPatterns);
   }
 }

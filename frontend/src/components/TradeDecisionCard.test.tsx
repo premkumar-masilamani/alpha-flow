@@ -97,6 +97,17 @@ describe('TradeDecisionCard Component', () => {
                                 prevVolumeSma: 1550000,
                             },
                         },
+                        {
+                            ruleName: 'DAILY_CANDLESTICK',
+                            action: 'BUY',
+                            condition: 'CANDLESTICK_HAMMER',
+                            values: {
+                                open: 182.4,
+                                high: 183.1,
+                                low: 178.2,
+                                close: 182.9,
+                            },
+                        },
                     ],
                 }}
             />
@@ -128,11 +139,13 @@ describe('TradeDecisionCard Component', () => {
         expect(macdTable).toHaveTextContent('9.80');
         expect(macdTable).toHaveTextContent('12.34');
 
-        // Right block: EMA & Volume without Previous column
+        // Right block: EMA, Volume & Candlestick without Previous column
         expect(rightTable).toHaveTextContent('EMA (5, 13, 26) · Daily');
         expect(rightTable).toHaveTextContent('Volume (SMA 20) · Daily');
+        expect(rightTable).toHaveTextContent('Candlestick Pattern · Daily');
         expect(rightTable).toHaveTextContent('Positive Crossover');
         expect(rightTable).toHaveTextContent('Green Heavy');
+        expect(rightTable).toHaveTextContent('Hammer');
         expect(rightTable).not.toHaveTextContent('Previous');
 
         // EMA mini-table lists Price (107.25) sorted descending among EMA 5 (110.50), EMA 13 (105.10), EMA 26 (100.25)
@@ -152,6 +165,17 @@ describe('TradeDecisionCard Component', () => {
         expect(volumeTable).toHaveTextContent('Vol SMA 20');
         expect(volumeTable).toHaveTextContent('1,600,000');
         expect(volumeTable).not.toHaveTextContent('1,400,000');
+
+        // Candlestick mini-table lists current OHLC values
+        const candlestickTable = screen.getByTestId('rule-values-table-DAILY_CANDLESTICK');
+        expect(candlestickTable).toHaveTextContent('Open');
+        expect(candlestickTable).toHaveTextContent('182.40');
+        expect(candlestickTable).toHaveTextContent('High');
+        expect(candlestickTable).toHaveTextContent('183.10');
+        expect(candlestickTable).toHaveTextContent('Low');
+        expect(candlestickTable).toHaveTextContent('178.20');
+        expect(candlestickTable).toHaveTextContent('Close');
+        expect(candlestickTable).toHaveTextContent('182.90');
     });
 
     it('renders loading, empty, and error states gracefully', () => {

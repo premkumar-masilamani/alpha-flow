@@ -30,6 +30,8 @@ class TradeDecisionEvaluatorTest {
           EmaSeriesWindow.empty(),
           List.of(),
           List.of(),
+          List.of(),
+          null,
           new OscillatorBands(
               new BigDecimal("80"),
               new BigDecimal("20"),
@@ -154,8 +156,7 @@ class TradeDecisionEvaluatorTest {
             TradeRuleCategory.SIGNAL,
             TradeRuleResult.signal(
                 "R1", TradeAction.BUY, TradeRuleCondition.MACD_UPTICK, Map.of()));
-    TradeRule secondSignal =
-        stubRule(TradeRuleCategory.SIGNAL, TradeRuleResult.insufficient("R2"));
+    TradeRule secondSignal = stubRule(TradeRuleCategory.SIGNAL, TradeRuleResult.insufficient("R2"));
     TradeDecisionEvaluator evaluator =
         new TradeDecisionEvaluator(List.of(firstSignal, secondSignal));
 

@@ -9,11 +9,12 @@ const RULE_LABELS: Record<string, string> = {
     DAILY_RSI: 'RSI (14) · Daily',
     DAILY_EMA: 'EMA (5, 13, 26) · Daily',
     DAILY_VOLUME: 'Volume (SMA 20) · Daily',
+    DAILY_CANDLESTICK: 'Candlestick Pattern · Daily',
 };
 
-const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_', 'EMA_', 'VOLUME_'];
+const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_', 'EMA_', 'VOLUME_', 'CANDLESTICK_'];
 
-const SNAPSHOT_RULES = new Set(['DAILY_EMA', 'DAILY_VOLUME']);
+const SNAPSHOT_RULES = new Set(['DAILY_EMA', 'DAILY_VOLUME', 'DAILY_CANDLESTICK']);
 
 type MetricNumberFormat = 'decimal' | 'integer';
 
@@ -44,6 +45,12 @@ const RULE_METRIC_ROWS: Record<string, MetricRowDef[]> = {
     DAILY_VOLUME: [
         { label: 'Volume', currentKey: 'volume', format: 'integer' },
         { label: 'Vol SMA 20', currentKey: 'volumeSma', format: 'integer' },
+    ],
+    DAILY_CANDLESTICK: [
+        { label: 'Open', currentKey: 'open' },
+        { label: 'High', currentKey: 'high' },
+        { label: 'Low', currentKey: 'low' },
+        { label: 'Close', currentKey: 'close' },
     ],
 };
 

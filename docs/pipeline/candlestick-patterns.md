@@ -2,7 +2,7 @@
 
 ## 1. Purpose & Role in Pipeline
 
-The Candlestick Pattern stage scans historical OHLC price bars across a 5-bar sliding window to detect **68 classical Japanese candlestick formations** categorized into 4 directional sentiment families (`BULLISH_REVERSAL`, `BEARISH_REVERSAL`, `BULLISH_CONTINUATION`, `BEARISH_CONTINUATION`):
+The Candlestick Pattern stage scans historical OHLC price bars across a 5-bar sliding window to detect **70 classical Japanese candlestick formations** categorized into 4 directional sentiment families (`BULLISH_REVERSAL`, `BEARISH_REVERSAL`, `BULLISH_CONTINUATION`, `BEARISH_CONTINUATION`):
 
 - **Step 3 (`CALCULATE_DAILY_CANDLESTICK_PATTERN`):** Incrementally scans strictly new daily bars (`startIndex = max(4, lastIndex + 1)`) and appends matches to `daily_candlestick_patterns`.
 - **Step 8 (`CALCULATE_WEEKLY_CANDLESTICK_PATTERN`):** Re-evaluates from `startIndex = max(4, lastIndex)` (1-week refresh for in-progress weekly candles) and atomically replaces patterns from that week onward in `weekly_candlestick_patterns`.
@@ -18,10 +18,10 @@ The Candlestick Pattern stage scans historical OHLC price bars across a 5-bar sl
 ### Source Classes & Helpers
 | Component | Fully Qualified Class | Role |
 | :--- | :--- | :--- |
-| Calculator (`PipelineJob`) | `com.alphaflow.engine.calculators.CandlestickPatternCalculator` | `shouldRun`, `execute`, `computeCandleStickPatternsForTicker` (`REQUIRES_NEW` via `@Lazy` self-proxy), `findMatches`, `matchesPattern` (all 68 rules) |
+| Calculator (`PipelineJob`) | `com.alphaflow.engine.calculators.CandlestickPatternCalculator` | `shouldRun`, `execute`, `computeCandleStickPatternsForTicker` (`REQUIRES_NEW` via `@Lazy` self-proxy), `findMatches`, `matchesPattern` (all 70 rules) |
 | Body SMA Helper | `com.alphaflow.engine.indicators.utils.IndicatorMath` | `computeSimpleMovingAverage(bars, this::body, 14, startIndex)` |
 | Match Record | `com.alphaflow.engine.calculators.dtos.PatternMatch` | `record PatternMatch(LocalDate date, CandlestickPattern pattern)` |
-| Enums | `com.alphaflow.persistence.enums.CandlestickPattern`, `PatternSentiment` | 68 pattern definitions (`shortName`, `longName`, `sentiment`) across 4 sentiment families |
+| Enums | `com.alphaflow.persistence.enums.CandlestickPattern`, `PatternSentiment` | 70 pattern definitions (`shortName`, `longName`, `sentiment`) across 4 sentiment families |
 
 ### Database Entities & Tables
 | Entity | Table | Primary Key | Unique Constraint & Index |
@@ -69,14 +69,15 @@ $$
 | `THRESHOLD_TINY` | `0.05` | Shaven/marubozu shadow (`<= 0.05 * B`) and equal-close / equal-open tolerance (`<= 0.05 * A`). |
 | `RATIO_HAMMER_SHADOW` | `2.0` | Long reversal shadow (`>= 2.0 * B`). |
 
-### 3.3 Complete 68-Pattern Catalog by Sentiment Family
+### 3.3 Complete 70-Pattern Catalog by Sentiment Family
 
 Notation: $c = \text{bar}_i$, $p_1 = \text{bar}_{i-1}$, $p_2 = \text{bar}_{i-2}$, $p_3 = \text{bar}_{i-3}$, $p_4 = \text{bar}_{i-4}$, $A = A_i$.
 
-#### A. `BULLISH_REVERSAL` (26 Patterns)
+#### A. `BULLISH_REVERSAL` (27 Patterns)
 | Enum Name | Bars | Exact Code Condition |
 | :--- | :---: | :--- |
 | `LONG_WHITE_BODY` | 1 | $G(c) \land B(c) \ge 1.5A$ |
+| `BULLISH_MARUBOZU` | 1 | $G(c) \land B(c) \ge A \land U(c) \le 0.05B(c) \land L(c) \le 0.05B(c)$ |
 | `HAMMER` | 1 | $B(c) \le 0.3A \land L(c) \ge 2.0B(c) \land U(c) \le 0.1B(c)$ |
 | `INVERTED_HAMMER` | 1 | $B(c) \le 0.3A \land U(c) \ge 2.0B(c) \land L(c) \le 0.1B(c)$ |
 | `BULLISH_BELT_HOLD` | 1 | $G(c) \land L(c) \le 0.05B(c) \land U(c) \le 0.1B(c) \land B(c) \ge A$ |
@@ -103,10 +104,11 @@ Notation: $c = \text{bar}_i$, $p_1 = \text{bar}_{i-1}$, $p_2 = \text{bar}_{i-2}$
 | `BULLISH_BREAKAWAY` | 5 | $R(p_4) \land B(p_4) \ge A \land R(p_3,p_2,p_1) \land p_3.H < p_4.L \land p_1.C < p_2.C < p_3.C \land G(c) \land B(c) \ge A \land p_3.O < c.C < p_4.L$ |
 | `LADDER_BOTTOM` | 5 | $R(p_4,p_3,p_2,p_1) \land p_2.C < p_3.C < p_4.C \land U(p_1) \ge B(p_1) \land G(c) \land c.O > p_1.O$ |
 
-#### B. `BEARISH_REVERSAL` (26 Patterns)
+#### B. `BEARISH_REVERSAL` (27 Patterns)
 | Enum Name | Bars | Exact Code Condition |
 | :--- | :---: | :--- |
 | `LONG_BLACK_BODY` | 1 | $R(c) \land B(c) \ge 1.5A$ |
+| `BEARISH_MARUBOZU` | 1 | $R(c) \land B(c) \ge A \land U(c) \le 0.05B(c) \land L(c) \le 0.05B(c)$ |
 | `SHOOTING_STAR` | 1 | $B(c) \le 0.3A \land U(c) \ge 2.0B(c) \land L(c) \le 0.1B(c)$ |
 | `BEARISH_BELT_HOLD` | 1 | $R(c) \land U(c) \le 0.05B(c) \land L(c) \le 0.1B(c) \land B(c) \ge A$ |
 | `HANGING_MAN` | 2 | $B(p_1) \le 0.3A \land L(p_1) \ge 2.0B(p_1) \land U(p_1) \le 0.1B(p_1) \land R(c)$ |

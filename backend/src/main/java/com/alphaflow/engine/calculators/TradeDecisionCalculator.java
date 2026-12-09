@@ -10,16 +10,22 @@ import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
 import com.alphaflow.engine.decisions.TradeDecisionSeriesBundle;
 import com.alphaflow.engine.pipeline.PipelineJob;
+import com.alphaflow.persistence.entities.DailyCandlestickPattern;
 import com.alphaflow.persistence.entities.DailyIndicator;
+import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.TradeRuleDetail;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
+import com.alphaflow.persistence.enums.CandlestickPattern;
+import com.alphaflow.persistence.enums.DowTrend;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.PriceSource;
+import com.alphaflow.persistence.repositories.DailyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
@@ -41,9 +47,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Pipeline job evaluating Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA crossover, and Daily
- * Volume per ticker per day to persist incremental daily trade decisions ({@code BUY} / {@code
- * SELL} / {@code HOLD}).
+ * Pipeline job evaluating Weekly MACD, Daily Stochastic, Daily RSI, Daily EMA crossover, Daily
+ * Volume, and Daily Candlestick Patterns per ticker per day to persist incremental daily trade
+ * decisions ({@code BUY} / {@code SELL} / {@code HOLD}).
  */
 @Component
 @Slf4j
@@ -60,6 +66,8 @@ public class TradeDecisionCalculator implements PipelineJob {
   private final DailyIndicatorRepository dailyIndicatorRepository;
   private final WeeklyIndicatorRepository weeklyIndicatorRepository;
   private final DailyPriceRepository dailyPriceRepository;
+  private final DailyCandlestickPatternRepository dailyCandlestickPatternRepository;
+  private final DailyMarketStructureRepository dailyMarketStructureRepository;
   private final IndicatorDefinitions indicatorDefinitions;
   private final TradeDecisionEvaluator tradeDecisionEvaluator;
 
@@ -70,12 +78,16 @@ public class TradeDecisionCalculator implements PipelineJob {
       DailyIndicatorRepository dailyIndicatorRepository,
       WeeklyIndicatorRepository weeklyIndicatorRepository,
       DailyPriceRepository dailyPriceRepository,
+      DailyCandlestickPatternRepository dailyCandlestickPatternRepository,
+      DailyMarketStructureRepository dailyMarketStructureRepository,
       IndicatorDefinitions indicatorDefinitions,
       TradeDecisionEvaluator tradeDecisionEvaluator) {
     this.dailyTradeDecisionRepository = dailyTradeDecisionRepository;
     this.dailyIndicatorRepository = dailyIndicatorRepository;
     this.weeklyIndicatorRepository = weeklyIndicatorRepository;
     this.dailyPriceRepository = dailyPriceRepository;
+    this.dailyCandlestickPatternRepository = dailyCandlestickPatternRepository;
+    this.dailyMarketStructureRepository = dailyMarketStructureRepository;
     this.indicatorDefinitions = indicatorDefinitions;
     this.tradeDecisionEvaluator = tradeDecisionEvaluator;
   }
@@ -246,7 +258,30 @@ public class TradeDecisionCalculator implements PipelineJob {
     for (DailyPrice price : dailyPrices) {
       dailyCandlesByDate.put(
           price.getPriceDate(),
-          new DailyCandleSnapshot(price.getPriceOpen(), price.getPriceClose(), price.getVolume()));
+          new DailyCandleSnapshot(
+              price.getPriceOpen(),
+              price.getPriceHigh(),
+              price.getPriceLow(),
+              price.getPriceClose(),
+              price.getVolume()));
+    }
+
+    List<DailyCandlestickPattern> dailyPatterns =
+        dailyCandlestickPatternRepository.findSeriesBetween(
+            ticker, dailyFromDate, MAX_HISTORY_DATE);
+    NavigableMap<LocalDate, List<CandlestickPattern>> dailyCandlestickPatternsByDate =
+        new TreeMap<>();
+    for (DailyCandlestickPattern patternRecord : dailyPatterns) {
+      dailyCandlestickPatternsByDate
+          .computeIfAbsent(patternRecord.getPriceDate(), ignored -> new ArrayList<>())
+          .add(patternRecord.getPattern());
+    }
+
+    List<DailyMarketStructure> dailyStructures =
+        dailyMarketStructureRepository.findSeriesBetween(ticker, dailyFromDate, MAX_HISTORY_DATE);
+    NavigableMap<LocalDate, DowTrend> dailyTrendsByDate = new TreeMap<>();
+    for (DailyMarketStructure structure : dailyStructures) {
+      dailyTrendsByDate.put(structure.getPriceDate(), structure.getTrend());
     }
 
     return new TradeDecisionSeriesBundle(
@@ -257,18 +292,19 @@ public class TradeDecisionCalculator implements PipelineJob {
         dailyEmaMediumByDate,
         dailyEmaSlowByDate,
         dailyVolumeSmaByDate,
-        dailyCandlesByDate);
+        dailyCandlesByDate,
+        dailyCandlestickPatternsByDate,
+        dailyTrendsByDate);
   }
 
   private List<TradeRuleDetail> toRuleDetails(TradeDecisionEvaluation evaluation) {
     return evaluation.ruleResults().stream()
-        .map(
-            ruleResult ->
-                new TradeRuleDetail(
-                    ruleResult.ruleName(),
-                    ruleResult.action(),
-                    ruleResult.condition(),
-                    ruleResult.values()))
+        .map(ruleResult ->
+            new TradeRuleDetail(
+                ruleResult.ruleName(),
+                ruleResult.action(),
+                ruleResult.condition(),
+                ruleResult.values()))
         .toList();
   }
 }

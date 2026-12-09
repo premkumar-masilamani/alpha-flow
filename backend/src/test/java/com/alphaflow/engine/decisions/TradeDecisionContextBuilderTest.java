@@ -1,16 +1,20 @@
 package com.alphaflow.engine.decisions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.alphaflow.persistence.entities.IndicatorDefinition;
+import com.alphaflow.persistence.enums.CandlestickPattern;
+import com.alphaflow.persistence.enums.DowTrend;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
 import com.alphaflow.persistence.enums.IndicatorValueKey;
 import com.alphaflow.persistence.enums.PriceSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
@@ -135,7 +139,17 @@ class TradeDecisionContextBuilderTest {
     dailyCandles.put(
         LocalDate.of(2026, 11, 26),
         new DailyCandleSnapshot(
-            new BigDecimal("102"), new BigDecimal("106"), new BigDecimal("2100000")));
+            new BigDecimal("102"),
+            new BigDecimal("107"),
+            new BigDecimal("101"),
+            new BigDecimal("106"),
+            new BigDecimal("2100000")));
+
+    NavigableMap<LocalDate, List<CandlestickPattern>> dailyPatterns = new TreeMap<>();
+    dailyPatterns.put(LocalDate.of(2026, 11, 26), List.of(CandlestickPattern.HAMMER));
+
+    NavigableMap<LocalDate, DowTrend> dailyTrends = new TreeMap<>();
+    dailyTrends.put(LocalDate.of(2026, 11, 26), DowTrend.DOWNTREND);
 
     TradeDecisionSeriesBundle series =
         new TradeDecisionSeriesBundle(
@@ -146,7 +160,9 @@ class TradeDecisionContextBuilderTest {
             dailyEmaMedium,
             dailyEmaSlow,
             dailyVolSma,
-            dailyCandles);
+            dailyCandles,
+            dailyPatterns,
+            dailyTrends);
 
     TradeDecisionContext context =
         TradeDecisionContextBuilder.buildContext(LocalDate.of(2026, 11, 26), DEFAULT_BANDS, series);
@@ -163,13 +179,16 @@ class TradeDecisionContextBuilderTest {
     assertEquals(new BigDecimal("55"), context.dailyRsiBars().getLast().get(valueKey));
 
     assertEquals(2, context.dailyEmaWindow().fastBars().size());
-    assertEquals(new BigDecimal("110"), context.dailyEmaWindow().fastBars().getLast().get(valueKey));
+    assertEquals(
+        new BigDecimal("110"), context.dailyEmaWindow().fastBars().getLast().get(valueKey));
     assertEquals(2, context.dailyEmaWindow().mediumBars().size());
     assertEquals(2, context.dailyEmaWindow().slowBars().size());
 
     assertEquals(1, context.dailyVolumeSmaBars().size());
     assertEquals(1, context.dailyCandles().size());
     assertEquals(new BigDecimal("2100000"), context.dailyCandles().getLast().volume());
+    assertEquals(List.of(CandlestickPattern.HAMMER), context.dailyCandlestickPatterns());
+    assertEquals(DowTrend.DOWNTREND, context.dailyTrend());
     assertEquals(new BigDecimal("80"), context.oscillatorBands().stochasticUpperBand());
     assertEquals(new BigDecimal("30"), context.oscillatorBands().rsiLowerBand());
   }
@@ -178,6 +197,8 @@ class TradeDecisionContextBuilderTest {
   void testBuildContextReturnsEmptyDailyListsWhenDateMissing() {
     TradeDecisionSeriesBundle emptySeries =
         new TradeDecisionSeriesBundle(
+            new TreeMap<>(),
+            new TreeMap<>(),
             new TreeMap<>(),
             new TreeMap<>(),
             new TreeMap<>(),
@@ -197,5 +218,7 @@ class TradeDecisionContextBuilderTest {
     assertTrue(context.dailyEmaWindow().fastBars().isEmpty());
     assertTrue(context.dailyVolumeSmaBars().isEmpty());
     assertTrue(context.dailyCandles().isEmpty());
+    assertTrue(context.dailyCandlestickPatterns().isEmpty());
+    assertNull(context.dailyTrend());
   }
 }

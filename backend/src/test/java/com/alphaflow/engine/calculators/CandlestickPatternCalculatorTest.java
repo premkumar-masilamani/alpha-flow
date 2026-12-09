@@ -61,8 +61,7 @@ class CandlestickPatternCalculatorTest {
 
   @BeforeEach
   void setUp() {
-    PriceBarLoader priceBarLoader =
-        new PriceBarLoader(dailyPriceRepository, weeklyPriceRepository);
+    PriceBarLoader priceBarLoader = new PriceBarLoader(dailyPriceRepository, weeklyPriceRepository);
     calculator =
         new CandlestickPatternCalculator(
             priceBarLoader,
@@ -1088,6 +1087,66 @@ class CandlestickPatternCalculatorTest {
 
       org.mockito.Mockito.reset(dailyCandlestickPatternRepository);
     }
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void testMarubozuPatterns() {
+    List<DailyPrice> prices = new ArrayList<>();
+    LocalDate start = LocalDate.of(2026, 1, 1);
+    for (int i = 0; i < 14; i++) {
+      prices.add(daily(start.plusDays(i), "100", "105", "95", "102"));
+    }
+    // Bullish Marubozu match: green, body=8 >= avgBody, upper=0, lower=0
+    LocalDate bullishDate = start.plusDays(14);
+    prices.add(daily(bullishDate, "100", "108", "100", "108"));
+    // Bullish non-Marubozu: large upper shadow
+    LocalDate bullishUpperWickDate = start.plusDays(15);
+    prices.add(daily(bullishUpperWickDate, "100", "112", "100", "108"));
+    // Bullish non-Marubozu: large lower shadow
+    LocalDate bullishLowerWickDate = start.plusDays(16);
+    prices.add(daily(bullishLowerWickDate, "100", "108", "96", "108"));
+    // Bearish Marubozu match: red, body=8 >= avgBody, upper=0, lower=0
+    LocalDate bearishDate = start.plusDays(17);
+    prices.add(daily(bearishDate, "108", "108", "100", "100"));
+    // Bearish non-Marubozu: large upper shadow
+    LocalDate bearishUpperWickDate = start.plusDays(18);
+    prices.add(daily(bearishUpperWickDate, "108", "112", "100", "100"));
+    // Bearish non-Marubozu: large lower shadow
+    LocalDate bearishLowerWickDate = start.plusDays(19);
+    prices.add(daily(bearishLowerWickDate, "108", "108", "96", "100"));
+    // Small red body (< avgBody)
+    LocalDate smallRedDate = start.plusDays(20);
+    prices.add(daily(smallRedDate, "101", "101", "100", "100"));
+
+    when(dailyPriceRepository.findByTickerOrderByPriceDateAsc(ticker)).thenReturn(prices);
+
+    calculator.computeCandleStickPatternsForTicker(ticker, Timeframe.DAILY, null);
+
+    ArgumentCaptor<List<DailyCandlestickPattern>> captor = ArgumentCaptor.forClass(List.class);
+    verify(dailyCandlestickPatternRepository).saveAll(captor.capture());
+    List<DailyCandlestickPattern> saved = captor.getValue();
+
+    assertThat(saved)
+        .anyMatch(match ->
+            match.getPriceDate().equals(bullishDate)
+                && match.getPattern() == CandlestickPattern.BULLISH_MARUBOZU);
+    assertThat(saved)
+        .noneMatch(match ->
+            (match.getPriceDate().equals(bullishUpperWickDate)
+                    || match.getPriceDate().equals(bullishLowerWickDate))
+                && match.getPattern() == CandlestickPattern.BULLISH_MARUBOZU);
+
+    assertThat(saved)
+        .anyMatch(match ->
+            match.getPriceDate().equals(bearishDate)
+                && match.getPattern() == CandlestickPattern.BEARISH_MARUBOZU);
+    assertThat(saved)
+        .noneMatch(match ->
+            (match.getPriceDate().equals(bearishUpperWickDate)
+                    || match.getPriceDate().equals(bearishLowerWickDate)
+                    || match.getPriceDate().equals(smallRedDate))
+                && match.getPattern() == CandlestickPattern.BEARISH_MARUBOZU);
   }
 
   @Test
