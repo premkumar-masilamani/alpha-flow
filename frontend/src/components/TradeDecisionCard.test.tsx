@@ -97,6 +97,17 @@ describe('TradeDecisionCard Component', () => {
                                 prevVolumeSma: 1550000,
                             },
                         },
+                        {
+                            ruleName: 'DAILY_CANDLESTICK',
+                            action: 'BUY',
+                            condition: 'CANDLESTICK_BULLISH_ENGULFING',
+                            values: {
+                                open: 182.4,
+                                high: 183.1,
+                                low: 178.2,
+                                close: 182.9,
+                            },
+                        },
                     ],
                 }}
             />
@@ -128,11 +139,13 @@ describe('TradeDecisionCard Component', () => {
         expect(macdTable).toHaveTextContent('9.80');
         expect(macdTable).toHaveTextContent('12.34');
 
-        // Right block: EMA & Volume without Previous column
+        // Right block: EMA, Volume & Candlestick without Previous column
         expect(rightTable).toHaveTextContent('EMA (5, 13, 26) · Daily');
         expect(rightTable).toHaveTextContent('Volume (SMA 20) · Daily');
+        expect(rightTable).toHaveTextContent('Candlestick Pattern · Daily');
         expect(rightTable).toHaveTextContent('Positive Crossover');
         expect(rightTable).toHaveTextContent('Green Heavy');
+        expect(rightTable).toHaveTextContent('Bullish Reversal');
         expect(rightTable).not.toHaveTextContent('Previous');
 
         // EMA mini-table lists Price (107.25) sorted descending among EMA 5 (110.50), EMA 13 (105.10), EMA 26 (100.25)
@@ -152,6 +165,12 @@ describe('TradeDecisionCard Component', () => {
         expect(volumeTable).toHaveTextContent('Vol SMA 20');
         expect(volumeTable).toHaveTextContent('1,600,000');
         expect(volumeTable).not.toHaveTextContent('1,400,000');
+
+        // Candlestick renders pattern name in Values and pattern type in Setup without an OHLC table
+        expect(screen.queryByTestId('rule-values-table-DAILY_CANDLESTICK')).not.toBeInTheDocument();
+        const candlestickSummary = screen.getByTestId('rule-values-summary-DAILY_CANDLESTICK');
+        expect(candlestickSummary).toHaveTextContent('Engulfing Pattern');
+        expect(candlestickSummary).not.toHaveTextContent('Bullish Reversal');
     });
 
     it('renders loading, empty, and error states gracefully', () => {

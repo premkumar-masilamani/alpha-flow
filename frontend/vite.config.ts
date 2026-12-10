@@ -7,11 +7,15 @@ export default defineConfig({
     envDir: '../',
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     server: {
+        port: 5175,
         proxy: {
             '/api': {
                 target: 'http://localhost:8080',
                 changeOrigin: true,
             }
         }
+    },
+    preview: {
+        port: 5175,
     }
 })

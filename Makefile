@@ -5,9 +5,13 @@ ifneq ($(wildcard .env),)
 endif
 
 
-.PHONY: all run_database connect_database run_backend run_frontend test lint diagrams generate_diagram check_separation
+.PHONY: all run run_database connect_database run_backend run_frontend test lint diagrams generate_diagram check_separation
 
-all: run_backend
+all: run
+
+run:
+	@command -v mprocs >/dev/null 2>&1 || { echo "mprocs is not installed. Run: brew install mprocs"; exit 1; }
+	@mprocs --config mprocs.json
 
 run_database:
 	@echo "Starting the database..."

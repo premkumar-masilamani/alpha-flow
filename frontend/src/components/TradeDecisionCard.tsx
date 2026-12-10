@@ -1,5 +1,6 @@
 import React from 'react';
 import type { LatestTradeDecision, TradeAction } from '../services/api';
+import { getCandlestickPatternDetails } from '../config/candlestickPatterns';
 
 type TradeDecisionRule = LatestTradeDecision['rules'][number];
 
@@ -9,11 +10,12 @@ const RULE_LABELS: Record<string, string> = {
     DAILY_RSI: 'RSI (14) · Daily',
     DAILY_EMA: 'EMA (5, 13, 26) · Daily',
     DAILY_VOLUME: 'Volume (SMA 20) · Daily',
+    DAILY_CANDLESTICK: 'Candlestick Pattern · Daily',
 };
 
-const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_', 'EMA_', 'VOLUME_'];
+const CONDITION_PREFIXES = ['MACD_', 'STOCHASTIC_', 'RSI_', 'EMA_', 'VOLUME_', 'CANDLESTICK_'];
 
-const SNAPSHOT_RULES = new Set(['DAILY_EMA', 'DAILY_VOLUME']);
+const SNAPSHOT_RULES = new Set(['DAILY_EMA', 'DAILY_VOLUME', 'DAILY_CANDLESTICK']);
 
 type MetricNumberFormat = 'decimal' | 'integer';
 
@@ -240,7 +242,16 @@ const RulesTableBlock: React.FC<RulesTableBlockProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-800/70">
                 {rules.map((rule) => {
-                    const valueRows = buildValueRows(rule.ruleName, rule.values, currentPrice);
+                    const isCandlestickRule = rule.ruleName === 'DAILY_CANDLESTICK';
+                    const candlestickDetails =
+                        isCandlestickRule && rule.condition
+                            ? getCandlestickPatternDetails({
+                                  longName: formatCondition(rule.condition),
+                              })
+                            : null;
+                    const valueRows = isCandlestickRule
+                        ? []
+                        : buildValueRows(rule.ruleName, rule.values, currentPrice);
                     return (
                         <tr
                             key={rule.ruleName}
@@ -250,62 +261,82 @@ const RulesTableBlock: React.FC<RulesTableBlockProps> = ({
                                 {formatRuleName(rule.ruleName)}
                             </td>
                             <td className="py-2 px-3">
-                                <table
-                                    data-testid={`rule-values-table-${rule.ruleName}`}
-                                    className="w-full max-w-xs text-xs border border-slate-800/80 rounded-md overflow-hidden bg-slate-900/50"
-                                >
-                                    <thead>
-                                        <tr className="bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-800/80">
-                                            <th className="py-1 px-2.5 font-semibold">Value</th>
-                                            {showPrevious && (
-                                                <th className="py-1 px-2.5 font-semibold text-right">
-                                                    Previous
-                                                </th>
-                                            )}
-                                            <th className="py-1 px-2.5 font-semibold text-right">
-                                                Current
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-800/60">
-                                        {valueRows.map((row) => (
-                                            <tr
-                                                key={row.label}
-                                                className={
-                                                    row.highlight === 'price'
-                                                        ? 'bg-blue-950/35'
-                                                        : undefined
-                                                }
-                                            >
-                                                <td
-                                                    className={`py-1.5 px-2.5 font-medium whitespace-nowrap ${
-                                                        row.highlight === 'price'
-                                                            ? 'text-blue-300 font-semibold'
-                                                            : 'text-slate-300'
-                                                    }`}
-                                                >
-                                                    {row.label}
-                                                </td>
+                                {isCandlestickRule ? (
+                                    <span
+                                        data-testid={`rule-values-summary-${rule.ruleName}`}
+                                        className={
+                                            candlestickDetails
+                                                ? 'font-semibold text-slate-200 whitespace-nowrap'
+                                                : 'text-slate-500'
+                                        }
+                                    >
+                                        {candlestickDetails
+                                            ? candlestickDetails.title.replace(/\s*\(\d+\)$/, '')
+                                            : '—'}
+                                    </span>
+                                ) : (
+                                    <table
+                                        data-testid={`rule-values-table-${rule.ruleName}`}
+                                        className="w-full max-w-xs text-xs border border-slate-800/80 rounded-md overflow-hidden bg-slate-900/50"
+                                    >
+                                        <thead>
+                                            <tr className="bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-800/80">
+                                                <th className="py-1 px-2.5 font-semibold">Value</th>
                                                 {showPrevious && (
-                                                    <td className="py-1.5 px-2.5 font-mono text-right text-slate-400">
+                                                    <th className="py-1 px-2.5 font-semibold text-right">
+                                                        Previous
+                                                    </th>
+                                                )}
+                                                <th className="py-1 px-2.5 font-semibold text-right">
+                                                    Current
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-800/60">
+                                            {valueRows.map((row) => (
+                                                <tr
+                                                    key={row.label}
+                                                    className={
+                                                        row.highlight === 'price'
+                                                            ? 'bg-blue-950/35'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <td
+                                                        className={`py-1.5 px-2.5 font-medium whitespace-nowrap ${
+                                                            row.highlight === 'price'
+                                                                ? 'text-blue-300 font-semibold'
+                                                                : 'text-slate-300'
+                                                        }`}
+                                                    >
+                                                        {row.label}
+                                                    </td>
+                                                    {showPrevious && (
+                                                        <td className="py-1.5 px-2.5 font-mono text-right text-slate-400">
+                                                            {formatMetricNumber(
+                                                                row.previous,
+                                                                row.format
+                                                            )}
+                                                        </td>
+                                                    )}
+                                                    <td
+                                                        className={`py-1.5 px-2.5 font-mono font-semibold text-right ${currentDeltaClass(row, showPrevious)}`}
+                                                    >
                                                         {formatMetricNumber(
-                                                            row.previous,
+                                                            row.current,
                                                             row.format
                                                         )}
                                                     </td>
-                                                )}
-                                                <td
-                                                    className={`py-1.5 px-2.5 font-mono font-semibold text-right ${currentDeltaClass(row, showPrevious)}`}
-                                                >
-                                                    {formatMetricNumber(row.current, row.format)}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                )}
                             </td>
                             <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
-                                {formatCondition(rule.condition)}
+                                {isCandlestickRule
+                                    ? candlestickDetails?.groupName ?? '—'
+                                    : formatCondition(rule.condition)}
                             </td>
                             <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                 <span

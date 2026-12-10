@@ -49,6 +49,7 @@ architecture/      # Visualizer scripts and D2 diagrams
 ## Pipeline Documentation (`docs/pipeline/`)
 - Keep the corresponding `docs/pipeline/*.md` guide synchronized whenever pipeline step ordering, ingestion/aggregation logic, S&R algorithms, indicators, or pattern detection rules change in `backend/`.
 - Inside GitHub Flavored Markdown tables, write KaTeX absolute value delimiters as `\lvert ... \rvert` rather than raw `|...|` so table cell boundaries are never split, and quote Mermaid node labels containing parentheses, brackets, or operators.
+- When you add a new `CandlestickPattern` enum value in `backend/`, also add its entry to `frontend/src/config/candlestickPatterns.ts` (using green/red wording, `body` instead of `real body`, and an SVG `<line` element) and update pattern-count assertions in frontend encyclopedia tests.
 
 ## Git Workflow
 - **Branch naming**: `feature/[short-desc]` or `fix/[short-desc]`.

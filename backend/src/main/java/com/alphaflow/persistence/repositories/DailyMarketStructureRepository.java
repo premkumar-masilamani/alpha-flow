@@ -2,6 +2,7 @@ package com.alphaflow.persistence.repositories;
 
 import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.Ticker;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -43,6 +44,18 @@ public interface DailyMarketStructureRepository extends JpaRepository<DailyMarke
   List<Ticker> findTickersWithPendingDailyMarketStructures();
 
   List<DailyMarketStructure> findByTickerOrderByPriceDateAsc(Ticker ticker);
+
+  @Query(
+      """
+      SELECT dms
+      FROM DailyMarketStructure dms
+      WHERE dms.ticker = :ticker
+        AND dms.priceDate >= :from
+        AND dms.priceDate <= :to
+      ORDER BY dms.priceDate ASC
+      """)
+  List<DailyMarketStructure> findSeriesBetween(
+      @Param("ticker") Ticker ticker, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
   @Query(
       """

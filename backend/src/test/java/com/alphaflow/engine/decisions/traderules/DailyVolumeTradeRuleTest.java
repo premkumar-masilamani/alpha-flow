@@ -89,8 +89,7 @@ class DailyVolumeTradeRuleTest {
   @Test
   void testZeroVolumeReturnsNotApplicableWithNullAction() {
     TradeRuleResult zeroVol =
-        rule.evaluate(
-            contextWith(List.of(candle("100", "105", "0")), List.of(smaBar("316700"))));
+        rule.evaluate(contextWith(List.of(candle("100", "105", "0")), List.of(smaBar("316700"))));
     assertTrue(zeroVol.sufficientData());
     assertNull(zeroVol.action());
     assertNull(zeroVol.condition());
@@ -106,10 +105,14 @@ class DailyVolumeTradeRuleTest {
     assertFalse(rule.evaluate(contextWith(oneCandle, List.of())).sufficientData());
 
     DailyCandleSnapshot nullOpen =
-        new DailyCandleSnapshot(null, BigDecimal.TEN, BigDecimal.valueOf(2000));
+        new DailyCandleSnapshot(
+            null, BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.valueOf(2000));
     DailyCandleSnapshot nullClose =
-        new DailyCandleSnapshot(BigDecimal.TEN, null, BigDecimal.valueOf(2000));
-    DailyCandleSnapshot nullVol = new DailyCandleSnapshot(BigDecimal.TEN, BigDecimal.TEN, null);
+        new DailyCandleSnapshot(
+            BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE, null, BigDecimal.valueOf(2000));
+    DailyCandleSnapshot nullVol =
+        new DailyCandleSnapshot(
+            BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TEN, null);
 
     assertFalse(rule.evaluate(contextWith(List.of(nullOpen), oneSma)).sufficientData());
     assertFalse(rule.evaluate(contextWith(List.of(nullClose), oneSma)).sufficientData());
@@ -127,12 +130,20 @@ class DailyVolumeTradeRuleTest {
         EmaSeriesWindow.empty(),
         volumeSmaBars,
         candles,
+        List.of(),
+        null,
         DEFAULT_BANDS);
   }
 
   private DailyCandleSnapshot candle(String open, String close, String volume) {
+    BigDecimal openPrice = new BigDecimal(open);
+    BigDecimal closePrice = new BigDecimal(close);
     return new DailyCandleSnapshot(
-        new BigDecimal(open), new BigDecimal(close), new BigDecimal(volume));
+        openPrice,
+        openPrice.max(closePrice),
+        openPrice.min(closePrice),
+        closePrice,
+        new BigDecimal(volume));
   }
 
   private Map<String, BigDecimal> smaBar(String value) {

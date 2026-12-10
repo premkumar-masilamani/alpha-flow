@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { CANDLESTICK_PATTERNS, getCandlestickPatternDetails } from './candlestickPatterns';
 
 describe('candlestickPatterns', () => {
-    it('contains all 68 patterns', () => {
-        expect(CANDLESTICK_PATTERNS).toHaveLength(68);
+    it('contains all 70 patterns', () => {
+        expect(CANDLESTICK_PATTERNS).toHaveLength(70);
     });
 
     it('has valid structure, psychology, outcome, and svgMarkup for every pattern', () => {
@@ -34,6 +34,16 @@ describe('candlestickPatterns', () => {
         expect(eveningStar).not.toBeNull();
         expect(eveningStar?.id).toBe('evening-star');
         expect(eveningStar?.bars).toBe(3);
+
+        const bullishMarubozu = getCandlestickPatternDetails({ longName: 'Bullish Marubozu' });
+        expect(bullishMarubozu).not.toBeNull();
+        expect(bullishMarubozu?.id).toBe('bullish-marubozu');
+        expect(bullishMarubozu?.bars).toBe(1);
+
+        const bearishMarubozu = getCandlestickPatternDetails({ longName: 'Bearish Marubozu' });
+        expect(bearishMarubozu).not.toBeNull();
+        expect(bearishMarubozu?.id).toBe('bearish-marubozu');
+        expect(bearishMarubozu?.bars).toBe(1);
     });
 
     it('returns null for empty or non-matching pattern', () => {

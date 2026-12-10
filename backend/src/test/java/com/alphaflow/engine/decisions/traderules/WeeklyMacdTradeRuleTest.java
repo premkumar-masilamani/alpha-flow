@@ -84,6 +84,8 @@ class WeeklyMacdTradeRuleTest {
             EmaSeriesWindow.empty(),
             List.of(),
             List.of(),
+            List.of(),
+            null,
             DEFAULT_BANDS);
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
@@ -113,6 +115,8 @@ class WeeklyMacdTradeRuleTest {
         EmaSeriesWindow.empty(),
         List.of(),
         List.of(),
+        List.of(),
+        null,
         DEFAULT_BANDS);
   }
 

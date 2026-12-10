@@ -85,6 +85,8 @@ class DailyStochasticTradeRuleTest {
             EmaSeriesWindow.empty(),
             List.of(),
             List.of(),
+            List.of(),
+            null,
             DEFAULT_BANDS);
     assertFalse(rule.evaluate(tooFew).sufficientData());
 
@@ -114,6 +116,8 @@ class DailyStochasticTradeRuleTest {
         EmaSeriesWindow.empty(),
         List.of(),
         List.of(),
+        List.of(),
+        null,
         DEFAULT_BANDS);
   }
 

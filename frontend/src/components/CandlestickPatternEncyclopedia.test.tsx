@@ -15,12 +15,12 @@ describe('CandlestickPatternEncyclopedia', () => {
         vi.useRealTimers();
     });
 
-    it('renders all 68 patterns and initial controls by default', () => {
+    it('renders all 70 patterns and initial controls by default', () => {
         render(<CandlestickPatternEncyclopedia />);
 
         expect(screen.getByPlaceholderText(/Search patterns/i)).toBeInTheDocument();
         expect(screen.getByText(`of ${CANDLESTICK_PATTERNS.length} patterns`)).toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: /All \(68\)/i })).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: /All \(70\)/i })).toBeInTheDocument();
         expect(screen.getByText('Part I: Bullish Reversals')).toBeInTheDocument();
         expect(screen.getByText('Hammer (1)')).toBeInTheDocument();
         expect(screen.getByText('Three White Soldiers (3)')).toBeInTheDocument();

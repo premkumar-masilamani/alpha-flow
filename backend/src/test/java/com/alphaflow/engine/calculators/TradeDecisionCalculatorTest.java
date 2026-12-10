@@ -22,16 +22,23 @@ import com.alphaflow.engine.decisions.TradeDecisionEvaluation;
 import com.alphaflow.engine.decisions.TradeDecisionEvaluator;
 import com.alphaflow.engine.decisions.TradeRuleResult;
 import com.alphaflow.engine.decisions.traderules.WeeklyMacdTradeRule;
+import com.alphaflow.persistence.entities.DailyCandlestickPattern;
 import com.alphaflow.persistence.entities.DailyIndicator;
+import com.alphaflow.persistence.entities.DailyMarketStructure;
 import com.alphaflow.persistence.entities.DailyPrice;
 import com.alphaflow.persistence.entities.DailyTradeDecision;
 import com.alphaflow.persistence.entities.IndicatorDefinition;
 import com.alphaflow.persistence.entities.Ticker;
 import com.alphaflow.persistence.entities.WeeklyIndicator;
+import com.alphaflow.persistence.enums.CandlestickPattern;
+import com.alphaflow.persistence.enums.DowTrend;
 import com.alphaflow.persistence.enums.IndicatorParamKey;
 import com.alphaflow.persistence.enums.IndicatorType;
+import com.alphaflow.persistence.enums.PatternSentiment;
 import com.alphaflow.persistence.enums.PriceSource;
+import com.alphaflow.persistence.repositories.DailyCandlestickPatternRepository;
 import com.alphaflow.persistence.repositories.DailyIndicatorRepository;
+import com.alphaflow.persistence.repositories.DailyMarketStructureRepository;
 import com.alphaflow.persistence.repositories.DailyPriceRepository;
 import com.alphaflow.persistence.repositories.DailyTradeDecisionRepository;
 import com.alphaflow.persistence.repositories.WeeklyIndicatorRepository;
@@ -51,6 +58,8 @@ class TradeDecisionCalculatorTest {
   private DailyIndicatorRepository dailyIndicatorRepository;
   private WeeklyIndicatorRepository weeklyIndicatorRepository;
   private DailyPriceRepository dailyPriceRepository;
+  private DailyCandlestickPatternRepository dailyCandlestickPatternRepository;
+  private DailyMarketStructureRepository dailyMarketStructureRepository;
   private IndicatorDefinitions indicatorDefinitions;
   private TradeDecisionEvaluator tradeDecisionEvaluator;
   private TradeDecisionCalculator calculator;
@@ -70,6 +79,8 @@ class TradeDecisionCalculatorTest {
     dailyIndicatorRepository = mock(DailyIndicatorRepository.class);
     weeklyIndicatorRepository = mock(WeeklyIndicatorRepository.class);
     dailyPriceRepository = mock(DailyPriceRepository.class);
+    dailyCandlestickPatternRepository = mock(DailyCandlestickPatternRepository.class);
+    dailyMarketStructureRepository = mock(DailyMarketStructureRepository.class);
     indicatorDefinitions = mock(IndicatorDefinitions.class);
     tradeDecisionEvaluator = mock(TradeDecisionEvaluator.class);
 
@@ -79,6 +90,8 @@ class TradeDecisionCalculatorTest {
             dailyIndicatorRepository,
             weeklyIndicatorRepository,
             dailyPriceRepository,
+            dailyCandlestickPatternRepository,
+            dailyMarketStructureRepository,
             indicatorDefinitions,
             tradeDecisionEvaluator);
 
@@ -165,14 +178,18 @@ class TradeDecisionCalculatorTest {
     when(indicatorDefinitions.getUniqueDefinition(IndicatorType.RSI, PriceSource.CLOSE))
         .thenReturn(rsiDef);
     when(indicatorDefinitions.getDefinitionsSortedByPeriod(
-            IndicatorType.EMA,
-            PriceSource.CLOSE,
-            TradeDecisionCalculator.EXPECTED_EMA_DEFINITIONS))
+            IndicatorType.EMA, PriceSource.CLOSE, TradeDecisionCalculator.EXPECTED_EMA_DEFINITIONS))
         .thenReturn(List.of(emaFastDef, emaMediumDef, emaSlowDef));
     when(indicatorDefinitions.getUniqueDefinition(IndicatorType.SMA, PriceSource.VOLUME))
         .thenReturn(volumeSmaDef);
     when(dailyPriceRepository.findByTickerAndPriceDateGreaterThanEqualOrderByPriceDateAsc(
             eq(ticker), any(LocalDate.class)))
+        .thenReturn(List.of());
+    when(dailyCandlestickPatternRepository.findSeriesBetween(
+            eq(ticker), any(LocalDate.class), any(LocalDate.class)))
+        .thenReturn(List.of());
+    when(dailyMarketStructureRepository.findSeriesBetween(
+            eq(ticker), any(LocalDate.class), any(LocalDate.class)))
         .thenReturn(List.of());
   }
 
@@ -280,28 +297,54 @@ class TradeDecisionCalculatorTest {
     when(dailyPriceRepository.findByTickerAndPriceDateGreaterThanEqualOrderByPriceDateAsc(
             eq(ticker), eq(TradeDecisionCalculator.MIN_HISTORY_DATE)))
         .thenReturn(List.of(price2));
+    DailyCandlestickPattern hammer2 =
+        DailyCandlestickPattern.builder()
+            .ticker(ticker)
+            .priceDate(day2)
+            .pattern(CandlestickPattern.HAMMER)
+            .sentiment(PatternSentiment.BULLISH_REVERSAL)
+            .build();
+    DailyMarketStructure structure2 =
+        DailyMarketStructure.builder()
+            .ticker(ticker)
+            .priceDate(day2)
+            .trend(DowTrend.DOWNTREND)
+            .build();
+    when(dailyCandlestickPatternRepository.findSeriesBetween(
+            eq(ticker),
+            eq(TradeDecisionCalculator.MIN_HISTORY_DATE),
+            eq(TradeDecisionCalculator.MAX_HISTORY_DATE)))
+        .thenReturn(List.of(hammer2));
+    when(dailyMarketStructureRepository.findSeriesBetween(
+            eq(ticker),
+            eq(TradeDecisionCalculator.MIN_HISTORY_DATE),
+            eq(TradeDecisionCalculator.MAX_HISTORY_DATE)))
+        .thenReturn(List.of(structure2));
 
     when(tradeDecisionEvaluator.evaluate(any(TradeDecisionContext.class)))
-        .thenAnswer(
-            invocation -> {
-              TradeDecisionContext ctx = invocation.getArgument(0);
-              if (ctx.evaluationDate().equals(day2)) {
-                TradeRuleResult macdResult =
-                    TradeRuleResult.signal(
-                        WeeklyMacdTradeRule.RULE_NAME,
-                        TradeAction.BUY,
-                        TradeRuleCondition.MACD_UPTICK,
-                        Map.of(
-                            TradeRuleValueKey.MACD.getValue(),
-                            BigDecimal.ONE,
-                            TradeRuleValueKey.SIGNAL.getValue(),
-                            BigDecimal.ZERO));
-                return Optional.of(
-                    new TradeDecisionEvaluation(
-                        TradeAction.BUY, TradeConviction.CAUTIOUS, List.of(macdResult)));
-              }
-              return Optional.empty();
-            });
+        .thenAnswer(invocation -> {
+          TradeDecisionContext ctx = invocation.getArgument(0);
+          if (ctx.evaluationDate().equals(day2)) {
+            assertEquals(List.of(CandlestickPattern.HAMMER), ctx.dailyCandlestickPatterns());
+            assertEquals(DowTrend.DOWNTREND, ctx.dailyTrend());
+            assertEquals(new BigDecimal("106"), ctx.dailyCandles().getLast().high());
+            assertEquals(new BigDecimal("99"), ctx.dailyCandles().getLast().low());
+            TradeRuleResult macdResult =
+                TradeRuleResult.signal(
+                    WeeklyMacdTradeRule.RULE_NAME,
+                    TradeAction.BUY,
+                    TradeRuleCondition.MACD_UPTICK,
+                    Map.of(
+                        TradeRuleValueKey.MACD.getValue(),
+                        BigDecimal.ONE,
+                        TradeRuleValueKey.SIGNAL.getValue(),
+                        BigDecimal.ZERO));
+            return Optional.of(
+                new TradeDecisionEvaluation(
+                    TradeAction.BUY, TradeConviction.CAUTIOUS, List.of(macdResult)));
+          }
+          return Optional.empty();
+        });
 
     calculator.execute(null);
 
@@ -362,7 +405,8 @@ class TradeDecisionCalculatorTest {
 
   @Test
   void testExecuteUsesSelfProxyAndIsolatesPerTickerException() {
-    Ticker failingTicker = Ticker.builder().tickerId(2L).tickerSymbol("FAIL").isActive(true).build();
+    Ticker failingTicker =
+        Ticker.builder().tickerId(2L).tickerSymbol("FAIL").isActive(true).build();
     TradeDecisionCalculator proxyMock = mock(TradeDecisionCalculator.class);
     ReflectionTestUtils.setField(calculator, "self", proxyMock);
 

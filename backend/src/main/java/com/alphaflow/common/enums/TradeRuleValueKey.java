@@ -18,7 +18,11 @@ public enum TradeRuleValueKey {
   EMA_MEDIUM("emaMedium"),
   EMA_SLOW("emaSlow"),
   VOLUME("volume"),
-  VOLUME_SMA("volumeSma");
+  VOLUME_SMA("volumeSma"),
+  OPEN("open"),
+  HIGH("high"),
+  LOW("low"),
+  CLOSE("close");
 
   private final String value;
 
