@@ -129,7 +129,7 @@ describe('Chart Component', () => {
             <Chart
                 data={mockData}
                 indicators={mockIndicators}
-                enabled={new Set(['EMA|CLOSE|period=5'])}
+                enabled={new Set(['EMA|CLOSE|period=5', 'SMA|VOLUME|period=20'])}
                 configs={mockConfigs}
                 symbol="AAPL"
                 timeframe="DAILY"
@@ -139,7 +139,7 @@ describe('Chart Component', () => {
 
         expect(createChart).toHaveBeenCalled();
         const chartInstance = vi.mocked(createChart).mock.results[0].value;
-        // 4 series: Candlestick, Volume, enabled EMA(5), and always-displayed Vol (20)
+        // 4 series: Candlestick, Volume, enabled EMA(5), and enabled Vol (20)
         expect(chartInstance.addSeries).toHaveBeenCalledTimes(4);
     });
 
@@ -857,6 +857,28 @@ describe('Chart Component', () => {
 
         const chartInstance = vi.mocked(createChart).mock.results[vi.mocked(createChart).mock.results.length - 1].value;
         // Candlestick series only, no HistogramSeries
+        expect(chartInstance.addSeries).toHaveBeenCalledTimes(1);
+        expect(chartInstance.addSeries).toHaveBeenCalledWith(
+            'CandlestickSeries',
+            expect.anything(),
+            0
+        );
+    });
+
+    it('hides both volume bars and Vol (20) SMA line when Volume SMA 20 is disabled', () => {
+        render(
+            <Chart
+                data={mockData}
+                indicators={mockIndicators}
+                enabled={new Set()}
+                configs={mockConfigs}
+                symbol="AAPL"
+                timeframe="DAILY"
+                onLoadOlderData={vi.fn()}
+            />
+        );
+
+        const chartInstance = vi.mocked(createChart).mock.results[vi.mocked(createChart).mock.results.length - 1].value;
         expect(chartInstance.addSeries).toHaveBeenCalledTimes(1);
         expect(chartInstance.addSeries).toHaveBeenCalledWith(
             'CandlestickSeries',

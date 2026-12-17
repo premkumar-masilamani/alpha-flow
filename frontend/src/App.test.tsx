@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import App from './App';
 import * as api from './services/api';
@@ -287,5 +287,35 @@ describe('App Component', () => {
             expect(screen.getByTestId('trade-decision-badge')).toBeInTheDocument();
         });
         expect(screen.getByTestId('trade-decision-btn-buy')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('renders Vol (20) indicator toggle enabled by default and allows toggling it off', async () => {
+        window.history.replaceState({}, '', '/?ticker=NIFTY50&tab=charts');
+        vi.mocked(api.getCandleData).mockResolvedValue([
+            {
+                date: '2026-10-16',
+                open: 22600.0,
+                high: 22750.0,
+                low: 22550.0,
+                close: 22700.0,
+                vol: 5000000,
+            },
+        ]);
+        vi.mocked(api.getIndicatorConfigs).mockResolvedValue([
+            { timeframe: 'DAILY', type: 'BB', source: 'CLOSE', params: 'period=20,stdDev=2', label: 'BB (20)' },
+            { timeframe: 'DAILY', type: 'SMA', source: 'VOLUME', params: 'period=20', label: 'Vol (20)' },
+            { timeframe: 'WEEKLY', type: 'MACD', source: 'CLOSE', params: 'fast=12,slow=26,signal=9', label: 'MACD (12,26,9)' },
+            { timeframe: 'WEEKLY', type: 'SMA', source: 'VOLUME', params: 'period=20', label: 'Vol (20)' },
+        ]);
+
+        render(<App />);
+
+        const volButton = await screen.findByRole('button', { name: 'Vol (20)' });
+        expect(volButton).toHaveAttribute('aria-pressed', 'true');
+
+        fireEvent.click(volButton);
+        await waitFor(() => {
+            expect(volButton).toHaveAttribute('aria-pressed', 'false');
+        });
     });
 });

@@ -532,10 +532,13 @@ const INDICATOR_ORDER = [
   "EMA (13)",
   "EMA (26)",
   "BB (20)",
+  "Vol (20)",
   "RSI (14)",
   "Stoch (14,3,3)",
   "MACD (12,26,9)"
 ];
+
+const VOLUME_SMA_20_KEY = 'SMA|VOLUME|period=20';
 
 type Placement = 'priceOverlay' | 'volumeOverlay' | 'oscillator';
 
@@ -776,7 +779,7 @@ const Chart: React.FC<ChartProps> = ({
             }
         }
 
-        if (showVolume) {
+        if (showVolume && enabled.has(VOLUME_SMA_20_KEY)) {
             const volumeSeries = chart.addSeries(HistogramSeries, {
                 color: '#3b82f6',
                 priceFormat: {type: 'volume'},
@@ -810,8 +813,7 @@ const Chart: React.FC<ChartProps> = ({
 
         for (const series of sortedIndicators) {
             const key = indicatorKey(series);
-            const isVolMA = series.type === 'SMA' && series.source === 'VOLUME' && series.params === 'period=20';
-            if (!isVolMA && !enabled.has(key)) continue;
+            if (!enabled.has(key)) continue;
             const placement = placementFor(series);
             const paneIndex = placement === 'oscillator' ? nextPane++ : 0;
 
