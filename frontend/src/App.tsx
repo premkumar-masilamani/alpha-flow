@@ -63,6 +63,7 @@ const INDICATOR_ORDER = [
   "EMA (13)",
   "EMA (26)",
   "BB (20)",
+  "Vol (20)",
   "RSI (14)",
   "Stoch (14,3,3)",
   "MACD (12,26,9)"
@@ -317,35 +318,33 @@ function App() {
   // Set default enabled indicators when timeframe or configs load/change
   useEffect(() => {
     if (indicatorConfigs.length === 0) return;
+    const volSmaConfig = indicatorConfigs.find(
+      (c) =>
+        c.timeframe === timeframe &&
+        c.type === "SMA" &&
+        c.source === "VOLUME" &&
+        c.params === "period=20",
+    );
+    const defaultEnabled: string[] = [];
     if (timeframe === "WEEKLY") {
       const weeklyMacdConfig = indicatorConfigs.find(
         (c) => c.timeframe === "WEEKLY" && c.type === "MACD",
       );
       if (weeklyMacdConfig) {
-        setEnabledIndicators(new Set([indicatorKey(weeklyMacdConfig)]));
-      } else {
-        setEnabledIndicators(new Set());
+        defaultEnabled.push(indicatorKey(weeklyMacdConfig));
       }
     } else {
       const dailyBbConfig = indicatorConfigs.find(
         (c) => c.timeframe === "DAILY" && c.type === "BB",
       );
-      const dailyVolSmaConfig = indicatorConfigs.find(
-        (c) =>
-          c.timeframe === "DAILY" &&
-          c.type === "SMA" &&
-          c.source === "VOLUME" &&
-          c.params === "period=20",
-      );
-      const defaultEnabled: string[] = [];
       if (dailyBbConfig) {
         defaultEnabled.push(indicatorKey(dailyBbConfig));
       }
-      if (dailyVolSmaConfig) {
-        defaultEnabled.push(indicatorKey(dailyVolSmaConfig));
-      }
-      setEnabledIndicators(new Set(defaultEnabled));
     }
+    if (volSmaConfig) {
+      defaultEnabled.push(indicatorKey(volSmaConfig));
+    }
+    setEnabledIndicators(new Set(defaultEnabled));
   }, [timeframe, indicatorConfigs]);
 
   // Fetch technical analysis data when selectedTicker changes
@@ -1358,15 +1357,7 @@ function App() {
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                   <IndicatorControls
                     configs={indicatorConfigs
-                      .filter(
-                        (c) =>
-                          c.timeframe === timeframe &&
-                          !(
-                            c.type === "SMA" &&
-                            c.source === "VOLUME" &&
-                            c.params === "period=20"
-                          ),
-                      )
+                      .filter((c) => c.timeframe === timeframe)
                       .sort((a, b) => {
                         const idxA = INDICATOR_ORDER.indexOf(a.label);
                         const idxB = INDICATOR_ORDER.indexOf(b.label);
